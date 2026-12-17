@@ -10,12 +10,24 @@ export async function runExtract(
   req: PlanRequest,
   { client }: { client: Anthropic },
 ): Promise<{ brief: ExtractedBrief; warnings: string[]; usage: Usage }> {
-  const source = normalise([req.description, req.testing ?? "", req.notes ?? ""].join("\n"));
-  const found = (quote: string) => normalise(quote).length > 0 && source.includes(normalise(quote));
+  // Checklist quotes must come from the testing text; other quotes from the
+  // description or the testing text. The team's notes are never a source:
+  // they are the user's own words, not the brief.
+  const testing = normalise(req.testing ?? "");
+  const briefText = normalise([req.description, req.testing ?? ""].join("\n"));
+  const inText = (text: string, quote: string) => normalise(quote).length > 0 && text.includes(normalise(quote));
+  const sources = {
+    requirements: { text: briefText, name: "the description or testing text" },
+    checklist: { text: testing, name: "the testing text" },
+    constraints: { text: briefText, name: "the description or testing text" },
+  } as const;
+  const found = (key: keyof typeof sources, quote: string) => inText(sources[key].text, quote);
 
   const badQuotes = (out: ExtractOutput) =>
-    (["requirements", "checklist", "constraints"] as const).flatMap((key) =>
-      out[key].flatMap((item, i) => (found(item.quote) ? [] : [`${key}.${i}.quote is not in the source word for word: "${item.quote}"`])),
+    (Object.keys(sources) as (keyof typeof sources)[]).flatMap((key) =>
+      out[key].flatMap((item, i) =>
+        found(key, item.quote) ? [] : [`${key}.${i}.quote is not in ${sources[key].name} word for word: "${item.quote}"`],
+      ),
     );
 
   const { data, usage } = await callStructured({
@@ -29,19 +41,19 @@ export async function runExtract(
 
   // Anything still unverifiable after the fix-retry is dropped, not trusted.
   const warnings: string[] = [];
-  const keep = <T extends { text: string; quote: string }>(items: T[], label: string) =>
+  const keep = <T extends { text: string; quote: string }>(items: T[], key: keyof typeof sources, label: string) =>
     items.filter((item) => {
-      if (found(item.quote)) return true;
-      warnings.push(`Dropped ${label} "${item.text}": its quote was not found in the brief ("${item.quote}")`);
+      if (found(key, item.quote)) return true;
+      warnings.push(`Dropped ${label} "${item.text}": its quote was not found in ${sources[key].name} ("${item.quote}")`);
       return false;
     });
 
   const brief = ExtractedBriefSchema.parse({
     title: data.title,
     summary: data.summary,
-    requirements: keep(data.requirements, "requirement").map((r, i) => ({ id: `R${i + 1}`, ...r })),
-    checklist: keep(data.checklist, "checklist item").map((c, i) => ({ id: `C${i + 1}`, ...c })),
-    constraints: keep(data.constraints, "constraint").map((k, i) => ({ id: `K${i + 1}`, ...k })),
+    requirements: keep(data.requirements, "requirements", "requirement").map((r, i) => ({ id: `R${i + 1}`, ...r })),
+    checklist: keep(data.checklist, "checklist", "checklist item").map((c, i) => ({ id: `C${i + 1}`, ...c })),
+    constraints: keep(data.constraints, "constraints", "constraint").map((k, i) => ({ id: `K${i + 1}`, ...k })),
     openQuestions: data.openQuestions,
   });
   return { brief, warnings, usage };

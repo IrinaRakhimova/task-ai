@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { MODELS } from "@/lib/llm/client";
+import { MODELS, STEP_BUDGET_MS } from "@/lib/llm/client";
 import { callStructured, PipelineError } from "@/lib/llm/structured";
 
 const Schema = z.object({ n: z.number().int().min(1) });
@@ -87,5 +87,72 @@ describe("callStructured", () => {
     expect(JSON.stringify(stream.mock.calls[1][0].messages[2].content)).toContain("must be even");
     expect(result.data).toEqual({ n: 5 });
     expect(result.unresolved).toEqual(["n=5 must be even"]);
+  });
+
+  describe("time budget (the route's maxDuration is 300 s)", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it("gives every call an abort signal and a timeout within the step budget", async () => {
+      const { client, stream } = fake(msg('{"n":1}'));
+      await callStructured({ ...base, client });
+      const opts = stream.mock.calls[0][1];
+      expect(opts.signal).toBeInstanceOf(AbortSignal);
+      expect(opts.timeout).toBeGreaterThan(0);
+      expect(opts.timeout).toBeLessThanOrEqual(STEP_BUDGET_MS);
+      expect(STEP_BUDGET_MS).toBeLessThan(300_000);
+    });
+
+    it("shares one deadline across retries instead of a full timeout per call", async () => {
+      let now = 1_000_000;
+      vi.spyOn(Date, "now").mockImplementation(() => now);
+      const replies = [msg("", "max_tokens"), msg('{"n":1}')];
+      const stream = vi.fn((...args: unknown[]) => {
+        void args;
+        const reply = replies.shift()!;
+        return {
+          finalMessage: async () => {
+            now += 100_000;
+            return reply;
+          },
+        };
+      });
+      const client = { messages: { stream } } as never;
+      await callStructured({ ...base, client });
+      expect((stream.mock.calls[1][1] as { timeout: number }).timeout).toBe(STEP_BUDGET_MS - 100_000);
+    });
+
+    it("throws a typed timeout error instead of starting a retry after the budget is spent", async () => {
+      let now = 1_000_000;
+      vi.spyOn(Date, "now").mockImplementation(() => now);
+      const stream = vi.fn(() => ({
+        finalMessage: async () => {
+          now += STEP_BUDGET_MS;
+          return msg("", "max_tokens");
+        },
+      }));
+      const err = await callStructured({ ...base, client: { messages: { stream } } as never }).catch((e) => e);
+      expect(err).toBeInstanceOf(PipelineError);
+      expect(err).toMatchObject({ step: "extract", kind: "timeout" });
+      expect(stream).toHaveBeenCalledTimes(1);
+    });
+
+    it("turns an aborted call into a typed timeout error", async () => {
+      const stream = vi.fn((_params: unknown, opts: { signal: AbortSignal }) => ({
+        finalMessage: () =>
+          new Promise((_, reject) => {
+            opts.signal.addEventListener("abort", () => reject(new Error("Request was aborted.")));
+          }),
+      }));
+      const err = await callStructured({ ...base, client: { messages: { stream } } as never, budgetMs: 20 }).catch((e) => e);
+      expect(err).toBeInstanceOf(PipelineError);
+      expect(err).toMatchObject({ step: "extract", kind: "timeout" });
+    });
+
+    it("passes other API errors through unchanged", async () => {
+      const boom = new Error("overloaded");
+      const stream = vi.fn(() => ({ finalMessage: async () => Promise.reject(boom) }));
+      const err = await callStructured({ ...base, client: { messages: { stream } } as never }).catch((e) => e);
+      expect(err).toBe(boom);
+    });
   });
 });

@@ -58,4 +58,19 @@ describe("PlanRunner", () => {
     submitValid();
     await waitFor(() => expect(screen.getByText(/Request failed \(504\)/)).toBeTruthy());
   });
+
+  it("does not start a second paid extract while one is running", async () => {
+    let finish!: (r: Response) => void;
+    const fetchMock = vi.fn(() => new Promise<Response>((resolve) => (finish = resolve)));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<PlanRunner />);
+    submitValid();
+    const button = screen.getByRole("button", { name: "Generate plan" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.submit(button.closest("form")!);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    finish(json(200, { brief, warnings: [], usage: { input_tokens: 1, output_tokens: 1, calls: 1 } }));
+    await screen.findByText(brief.title);
+    expect(button.disabled).toBe(false);
+  });
 });

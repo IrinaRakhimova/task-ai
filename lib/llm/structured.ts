@@ -2,9 +2,9 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
-import { MODELS, type Step } from "./client";
+import { MODELS, STEP_BUDGET_MS, type Step } from "./client";
 
-export type PipelineErrorKind = "refusal" | "max_tokens" | "invalid_output";
+export type PipelineErrorKind = "refusal" | "max_tokens" | "invalid_output" | "timeout";
 
 export class PipelineError extends Error {
   constructor(
@@ -34,6 +34,8 @@ type Options<T> = {
   // Extra checks zod can't express (e.g. verbatim quotes). Issues trigger the
   // fix-retry; any left after it are returned as `unresolved`, not thrown.
   check?: (data: T) => string[];
+  // Time for the whole call, retries included. Defaults to STEP_BUDGET_MS.
+  budgetMs?: number;
 };
 
 export async function callStructured<T>(opts: Options<T>): Promise<{ data: T; usage: Usage; unresolved: string[] }> {
@@ -47,18 +49,34 @@ export async function callStructured<T>(opts: Options<T>): Promise<{ data: T; us
   let maxTokens = cfg.maxTokens;
   let raisedLimit = false;
   let fixAsked = false;
+  const deadline = Date.now() + (opts.budgetMs ?? STEP_BUDGET_MS);
+  const timeout = () =>
+    new PipelineError(step, "timeout", "The AI service took too long to answer. Try again, or shorten the brief.");
 
   for (;;) {
-    const message = await opts.client.messages
-      .stream({
-        model: cfg.model,
-        max_tokens: maxTokens,
-        thinking: { type: "adaptive" },
-        output_config: { effort: cfg.effort, format: { type, schema } },
-        system: opts.system,
-        messages: [...messages],
-      })
-      .finalMessage();
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw timeout();
+    // One signal per call bounds the SDK's own retries too.
+    const signal = AbortSignal.timeout(remaining);
+    let message: Anthropic.Message;
+    try {
+      message = await opts.client.messages
+        .stream(
+          {
+            model: cfg.model,
+            max_tokens: maxTokens,
+            thinking: { type: "adaptive" },
+            output_config: { effort: cfg.effort, format: { type, schema } },
+            system: opts.system,
+            messages: [...messages],
+          },
+          { signal, timeout: remaining },
+        )
+        .finalMessage();
+    } catch (e) {
+      if (signal.aborted) throw timeout();
+      throw e;
+    }
     addUsage(usage, message.usage);
 
     if (message.stop_reason === "refusal") {

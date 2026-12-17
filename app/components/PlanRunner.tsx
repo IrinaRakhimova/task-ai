@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ExtractedBrief, PlanRequest } from "@/lib/schemas";
 import BriefForm from "./BriefForm";
 import ExtractedBriefView, { type UsageSummary } from "./ExtractedBriefView";
@@ -16,8 +16,13 @@ export default function PlanRunner() {
   const [status, setStatus] = useState<Status>("idle");
   const [result, setResult] = useState<ExtractResult | null>(null);
   const [error, setError] = useState<StepError | null>(null);
+  // Each extract is a paid LLM call: never run two at once. A ref, not state,
+  // so a second submit in the same tick is also blocked.
+  const running = useRef(false);
 
   async function runExtract(req: PlanRequest) {
+    if (running.current) return;
+    running.current = true;
     setRequest(req);
     setStatus("running");
     setError(null);
@@ -39,12 +44,14 @@ export default function PlanRunner() {
     } catch {
       setError({ step: "extract", kind: "network", message: "Network error. Check your connection and try again." });
       setStatus("error");
+    } finally {
+      running.current = false;
     }
   }
 
   return (
     <>
-      <BriefForm onSubmit={runExtract} />
+      <BriefForm onSubmit={runExtract} busy={status === "running"} />
       {status === "running" && <p role="status">Step 1 of 3: reading the brief…</p>}
       {status === "error" && error && (
         <div role="alert" style={{ color: "crimson" }}>

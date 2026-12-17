@@ -4,12 +4,12 @@ import { useState, type FormEvent } from "react";
 import { PlanRequestSchema, type PlanRequest } from "@/lib/schemas";
 import TeamEditor, { type DraftMember } from "./TeamEditor";
 
-type Props = { onSubmit: (req: PlanRequest) => void };
+type Props = { onSubmit: (req: PlanRequest) => void; busy?: boolean };
 type Errors = Record<string, string[]>;
 
 const emptyMember = (): DraftMember => ({ name: "", skills: "", hours: "" });
 
-export default function BriefForm({ onSubmit }: Props) {
+export default function BriefForm({ onSubmit, busy = false }: Props) {
   const [description, setDescription] = useState("");
   const [testing, setTesting] = useState("");
   const [startDate, setStartDate] = useState("");
@@ -95,7 +95,7 @@ export default function BriefForm({ onSubmit }: Props) {
         {err("notes")}
       </p>
 
-      <button type="submit">Generate plan</button>
+      <button type="submit" disabled={busy}>Generate plan</button>
     </form>
   );
 }

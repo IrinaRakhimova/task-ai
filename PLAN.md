@@ -118,7 +118,7 @@ Repair runs if 3a has errors or 3b marks a mandatory item `missing` or `partial`
 | `stop_reason: "max_tokens"` | one retry with 2× max_tokens, then an error |
 | JSON fails zod (refinements the constrained schema can't express: dates, cross-field rules, quotes) | **one fix-retry**: append the zod error list and ask for corrected JSON, then a typed `PipelineError` |
 | semantic problems | steps 3–4 above, one repair pass at most |
-| time limit | each route sets `maxDuration = 300` (Vercel Hobby with fluid compute: default and maximum are both 300 s, confirmed in the Vercel docs on 2026-12-17), and the SDK timeout is 280 s, just below it. |
+| time limit | each route sets `maxDuration = 300` (Vercel Hobby with fluid compute: default and maximum are both 300 s, confirmed in the Vercel docs on 2026-12-17). `callStructured` gives the whole step one 280 s deadline, covering SDK retries, the max_tokens retry and the fix-retry, through an abort signal on each call; when it runs out, the step fails with a typed `timeout` error instead of being killed by Vercel. |
 
 Errors reach the UI as `{ step, kind, message }`, and the user can retry the failed step without redoing the earlier ones.
 
