@@ -1,10 +1,11 @@
 import LogoutButton from "./components/LogoutButton";
+import RequestPreview from "./components/RequestPreview";
 
 export default function Home() {
   return (
-    <main style={{ padding: 32, fontFamily: "system-ui, sans-serif" }}>
+    <main style={{ padding: 32, fontFamily: "system-ui, sans-serif", maxWidth: 720 }}>
       <h1>TaskPlanner</h1>
-      <p>Coming soon.</p>
+      <RequestPreview />
       <LogoutButton />
     </main>
   );
