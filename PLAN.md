@@ -162,10 +162,11 @@ Every milestone follows the same steps: write tests first, implement, run `npm t
 - **Test:** mocked unit tests for the route; the live racetrack eval; one manual run on the deployed URL, noting time and cost.
 - **Status:** code and mocked tests done; live eval passed on 2026-12-17 on a fresh racetrack extract (60 checklist items): 5 milestones, 19 tasks, 0 validate errors, 0 warnings; Ana 59 of 70 h, Ben 47 of 56 h; plan step 9,998 in / 10,834 out tokens, 1 call, 96 s, about $0.26 on Opus 5.5. Opus steps use server-side refusal fallback (`fallbacks: "default"`). `ANTHROPIC_API_KEY` is set in Vercel. Still to do by hand: one run on the deployed URL, noting time and cost.
 
-### M6 — Check and repair
+### [x] M6 — Check and repair
 - **Goal:** a trustworthy coverage table.
 - **Acceptance:** the check and repair routes work as specified, with repair running only when needed and at most once. On racetrack, the final plan covers **every mandatory actionable checklist item**, and LLM verdicts are shown next to the coverage table. A seeded broken plan (for example, one with uncovered items) gets repaired.
 - **Test:** unit tests with mocks (repair triggered or skipped, max one pass); the live eval; a manual check of the coverage table.
+- **Status:** code and mocked tests done; live evals passed on 2026-12-17. Racetrack (fresh extract and plan): no repair needed, 64 of 64 mandatory items covered, 0 errors; the review marked 3 optional items missing (C66 state persistence, C67 driver-to-car assignment, C68 bonus features), shown as warnings. Seeded broken plan (unknown assignee, uncovered C5): one repair fixed all 4 problems, 0 errors, all items reviewed covered; repair 5,500 in / 2,865 out tokens, 25 s, about $0.08. Decision: after a repair the review runs once more, so the verdicts match the repaired plan; never a second repair. Still to do by hand: check the coverage table and its review column on the deployed URL. Open: the Markdown export does not include the review verdicts yet (M8).
 
 ### M7 — Eval suite
 - **Goal:** a way to measure quality when prompts or models change.
