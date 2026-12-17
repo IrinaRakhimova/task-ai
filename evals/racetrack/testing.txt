@@ -1,0 +1,107 @@
+Testing
+Ensures that software works as expected by validating features against requirements. It helps catch bugs early, improves reliability, and maintains high-quality standards in development.
+
+How to do testing?
+
+1. Clone the repository, then build and run the submitted code.
+2. Agree on your teamwork: how do you divide testing between reviewers?
+3. Test functionality and check compliance with the requirements.
+4. Provide feedback in the group chat and request fixes if necessary.
+5. Clearly state what changes are mandatory and what are optional fixes.
+6. Repeat the testing cycle after submitters make the requested changes for as many times as is needed.
+Functional
+All items must be accepted for the review to pass.
+
+All deliverables listed in the description are present.
+The README.md file at the root of the project describes how to launch the project.
+The README.md file at the root of the project has a user guide, describing the core functionality of the user interfaces.
+The receptionist can see a list of upcoming races.
+The receptionist can delete an upcoming race.
+The receptionist can add new race sessions.
+The receptionist can add/edit/remove drivers from a race.
+It is not possible to have two drivers with the same name in the same race session.
+Once a race session is safe to start, it no longer appears in the Front Desk list of upcoming sessions.
+The race drivers cannot be edited after the race is safe to start.
+The upcoming race session, is displayed on the Next Race display.
+The Next Race display shows the drivers names, and the cars they're assigned to.
+If there are no upcoming races, the Next Race display shows no session.
+If there is no upcoming race after the last session is ended, the Race Control interface shows that there are no upcoming races.
+Before the race starts, the only control the Safety Official has is a button that starts the race.
+When the race is started, the following happens:
+- The race mode is changed to "Safe"
+- The leader board changes to the current race.
+- The Next Race screen switches to the subsequent race session.
+- The Safety Official sees race mode controls.
+When the Safety Official selects "Safe", the Flag screen is green.
+When the Safety Official selects "Hazard", the Flag screen is yellow.
+When the Safety Official selects "Danger", the Flag screen is red.
+When the Safety Official selects "Finish", the Flag screen is chequered.
+When the race mode changes to "Finish", the race mode can no longer be changed, and the Safety Official can end the race session.
+When the Safety Official ends the race session, the next session appears on their interface.
+When the race session is ended, the Next Race display shows an additional message to proceed to the paddock.
+When the race session is ended, the race mode changes to "Danger".
+When the race session starts, the Lap-Line Observer sees a button for each car.
+The lap button for each car has a large tappable area.
+When the lap button is pressed for a car, the leader board is updated.
+The buttons disappear or are visibly disabled between races.
+The leaderboard shows the fastest lap time for each car.
+The leaderboard is ordered by fastest lap times.
+The leaderboard shows the current lap for each car.
+The first lap starts when the car crosses the lap line for the first time.
+
+The leaderboard shows the drivers name and car number.
+The leaderboard shows the remaining time on the timer.
+The leaderboard shows the flag color for the current race mode.
+The server is written in Node.JS.
+Communication between interfaces is in real-time. API calls must not be used to send data.
+For example, when the race mode is changed by the Safety Official, the flag displays change in real time.
+
+Communication between interfaces utilises messages sent via Socket.IO.
+Communication between the interfaces certainly does not use a polling convention.
+The server can be started with npm start.
+The server can be started in developer mode with npm run dev, and the countdown timer then lasts 1 minute instead of 10.
+The interfaces are reachable by devices on other networks (not just localhost).
+The interfaces must be reachable by devices on other networks. For example, the interface must be reachable from a mobile phone browser, while the server and interfaces are served from a computer.
+
+The interfaces are reachable via their correct paths.
+
+| Interface        | Persona           | Route               |
+| ---------------- | ----------------- | ------------------- |
+| Front Desk       | Receptionist      | `/front-desk`       |
+| Race Control     | Safety Official   | `/race-control`     |
+| Lap-line Tracker | Lap-line Observer | `/lap-line-tracker` |
+| Leader Board     | Guest             | `/leader-board`     |
+| Next Race        | Race Driver       | `/next-race`        |
+| Race Countdown   | Race Driver       | `/race-countdown`   |
+| Race Flag        | Race Driver       | `/race-flags`       |
+The Race Control interface is designed for a mobile phone.
+The Lap-line Tracker is designed for a tablet, and works in both landscape and portrait.
+The server will not start unless environment variables are set for interface access keys.
+The access keys set as environment variables are the ones the interfaces accept.
+The Front Desk, Race Control and Lap-line Tracker cannot be used without entering their access key.
+The server waits 500ms to respond if an incorrect access key is entered in the interface.
+The interface re-prompts the user to enter a correct access key when an incorrect access key is inserted.
+AI log entries were added throughout the project, in the same commits as the code they describe.
+Check the git history. The log should grow alongside the code, not appear all at once at the end.
+
+The README describes the AI addition: what it is, who it is for, why it matters to them, and how to run it.
+The base project can be run and tested without the AI addition changing its behavior.
+If the addition changes the product, it is delivered as a separate program.
+
+I understand that the discussion topics in the quality section are assessed during the code review, not as part of the testing phase, and that topics marked MANDATORY are required to pass the project.
+Click accept if you understand
+
+Quality
+Score each item. Scores add to the task's points and don't block the review.
+
+MANDATORY: Student(s) can explain their use of AI in the base project
+AI was used only in ways Hive's AI policy allows for Module 2. They can explain any part of the base project's code, including the parts made with AI, show at least one AI suggestion they rejected and why, and say what they used AI for and why. They can show examples of their interactions with AI from the log, and reflect on what worked, what didn't, and what they would do differently.
+
+MANDATORY: Student(s) can present and defend the AI addition
+Whose problem the addition solves and why it matters to them, where AI helped the most, where it fell short, and which parts they don't fully understand. The addition is a hackathon-like project with no quality requirements: it passes when it is presented and discussed honestly. They don't need to explain every line.
+
+The system state is persisted.
+When the server is restarted, the system resumes in exactly the same state. For example, the race timer continues counting down, and upcoming races are not lost.
+
+The receptionist can assign drivers to specific cars.
+It has other interesting bonuses not specified in the description.
