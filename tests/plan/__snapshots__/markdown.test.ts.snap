@@ -1,0 +1,60 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`planToMarkdown > matches the snapshot for the racetrack fixture 1`] = `
+"# Racetrack info-screens
+
+Real-time race control and information screens for Beachside Racetrack, built with Node.js and Socket.IO.
+
+## Milestones
+
+- **M1 Race setup** (2027-01-11 → 2027-01-25): Receptionist can manage drivers and sessions
+  - Front Desk screens
+- **M2 Race control and timing** (2027-01-26 → 2027-02-15): Races run end to end
+  - Race Control
+  - Leader Board
+- **M3 Docs and testing** (2027-02-16 → 2027-03-01): README complete and checklist passed
+  - README.md
+
+## Tasks by person
+
+### Ana
+
+- **T1 Driver and session management** [M1, 20 h]: Add, edit and remove drivers; block duplicate names per session
+- **T2 Delete upcoming races** [M1, 6 h]: Receptionist can list and delete upcoming races
+- **T3 Node.js server with Socket.IO and npm start** [M2, 16 h] (after T1): Server, real-time channel and npm start script
+
+### Ben
+
+- **T4 Leader Board ordering** [M2, 10 h] (after T3): Sort cars by fastest lap time
+- **T5 README and user guide** [M3, 8 h] (after T3): Explain how the system works, with setup and a user guide
+
+## Tech stack
+
+- **Node.js**: Server. Required by the brief
+- **Socket.IO**: Real-time messages between interfaces. Required by the brief
+
+## Risks
+
+- Real-time work takes longer than planned (likelihood med, impact high). Mitigation: Build a test message channel in the first week of M2
+
+## Decisions
+
+- **Whether a race session with no drivers can be started** Allow it, with a warning on Race Control. Does not block the Safety Official, and it is easy to explain at review
+
+## Coverage
+
+Mandatory items covered: 4 of 4
+
+| Item | Mandatory | Covered by |
+| --- | --- | --- |
+| C1 Receptionist can delete an upcoming race | yes | T2 |
+| C2 Two drivers with the same name cannot be in one race session | yes | T1 |
+| C3 Server starts with npm start | yes | T3 |
+| C5 Leaderboard is ordered by fastest lap times | yes | T4 |
+| C4 Reviewer clones the repository and runs the code | no | — |
+
+## Issues
+
+No issues.
+"
+`;
