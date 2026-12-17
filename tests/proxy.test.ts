@@ -42,6 +42,11 @@ describe("proxy gate", () => {
     }
   });
 
+  it("lets the favicon through without a cookie (it shows on /login)", async () => {
+    const res = await proxy(get("/icon.svg"));
+    expect(res.headers.get("x-middleware-next")).toBe("1");
+  });
+
   it("lets a valid cookie through", async () => {
     const token = await signSession(SECRET, PW, Date.now() + 60_000);
     const res = await proxy(get("/", token));

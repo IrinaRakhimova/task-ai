@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth";
 
-// Gate: everything except /login, /api/login and /api/logout needs a valid session cookie.
+// Gate: everything except /login, /api/login, /api/logout and the favicon needs a valid session cookie.
 // (Next.js 16 calls this file "proxy"; it was "middleware" before.)
-const PUBLIC_PATHS = new Set(["/login", "/api/login", "/api/logout"]);
+const PUBLIC_PATHS = new Set(["/login", "/api/login", "/api/logout", "/icon.svg"]);
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
