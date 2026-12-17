@@ -67,3 +67,9 @@ export async function passwordMatches(input: string, expected: string): Promise<
   for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
   return diff === 0;
 }
+
+// Checks a session token against this deployment's SESSION_SECRET and APP_PASSWORD.
+// The one check used by the proxy and by pages that show more to logged-in users.
+export function isValidSession(token: string | undefined): Promise<boolean> {
+  return verifySession(process.env.SESSION_SECRET, process.env.APP_PASSWORD, token);
+}

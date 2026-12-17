@@ -22,8 +22,13 @@ describe("proxy gate", () => {
     process.env = { ...saved };
   });
 
-  it("redirects / to /login without a cookie", async () => {
+  it("lets / through without a cookie: the page itself shows the example, and a login prompt instead of the form", async () => {
     const res = await proxy(get("/"));
+    expect(res.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("redirects other pages to /login without a cookie", async () => {
+    const res = await proxy(get("/some-page"));
     expect(res.status).toBe(307);
     expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
   });
@@ -49,7 +54,7 @@ describe("proxy gate", () => {
 
   it("lets a valid cookie through", async () => {
     const token = await signSession(SECRET, PW, Date.now() + 60_000);
-    const res = await proxy(get("/", token));
+    const res = await proxy(get("/some-page", token));
     expect(res.headers.get("x-middleware-next")).toBe("1");
     const api = await proxy(get("/api/pipeline/extract", token));
     expect(api.headers.get("x-middleware-next")).toBe("1");
@@ -59,14 +64,14 @@ describe("proxy gate", () => {
     const expired = await signSession(SECRET, PW, Date.now() - 1000);
     expect((await proxy(get("/api/pipeline/plan", expired))).status).toBe(401);
     const tampered = (await signSession(SECRET, PW, Date.now() + 60_000)) + "x";
-    expect((await proxy(get("/", tampered))).status).toBe(307);
+    expect((await proxy(get("/api/pipeline/plan", tampered))).status).toBe(401);
   });
 
   it("rejects old sessions after APP_PASSWORD changes", async () => {
     const token = await signSession(SECRET, PW, Date.now() + 60_000);
     process.env.APP_PASSWORD = "rotated password";
     expect((await proxy(get("/api/pipeline/plan", token))).status).toBe(401);
-    expect((await proxy(get("/", token))).status).toBe(307);
+    expect((await proxy(get("/some-page", token))).status).toBe(307);
   });
 
   it("fails closed when APP_PASSWORD is missing", async () => {

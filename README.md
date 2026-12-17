@@ -2,7 +2,7 @@
 
 Turns a school project brief into a team plan. You paste the project description and, if the brief has one, its testing or audit checklist. You add the team (names, skills, hours per week) and the dates. The app returns milestones, tasks per person, a tech stack with reasons, risks, the decisions the brief leaves open, and a coverage table that maps every checklist item to the tasks that cover it. The plan can be exported as Markdown.
 
-It is a Next.js app (App Router, TypeScript) that calls the Claude API through a 4-step pipeline. There are no accounts and no database, and a shared password keeps strangers from spending the API credits.
+It is a Next.js app (App Router, TypeScript) that calls the Claude API through a 4-step pipeline. There are no accounts and no database, and a shared password keeps strangers from spending the API credits. The home page and its example plan are public; making a plan needs the password.
 
 ## How it works
 

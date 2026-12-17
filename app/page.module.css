@@ -57,3 +57,16 @@
   color: var(--ink-soft);
   max-width: 60ch;
 }
+
+/* Shown in place of the form to visitors who are not logged in. */
+.loginPrompt {
+  display: grid;
+  gap: 1.1rem;
+  align-content: start;
+}
+
+.loginPromptText {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 60ch;
+}

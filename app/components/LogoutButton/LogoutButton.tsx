@@ -17,7 +17,7 @@ export default function LogoutButton() {
       setError("Could not log out. Check your connection and try again.");
       return;
     }
-    router.push("/login");
+    router.push("/"); // the public home page, with the example
     router.refresh();
   }
 

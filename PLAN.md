@@ -138,6 +138,7 @@ Every milestone follows the same steps: write tests first, implement, run `npm t
 ### [x] M1 — Password gate
 - **Goal:** strangers can't reach the page or the API.
 - **Acceptance:** without the cookie, `/` redirects to `/login` and `/api/pipeline/*` returns 401. A wrong password shows an error. The right one sets an HttpOnly signed cookie with an expiry. `APP_PASSWORD` and `SESSION_SECRET` live only in Vercel env vars. `SESSION_SECRET` must be at least 32 characters (shorter fails closed). `POST /api/logout` clears the cookie. The signature covers the password, so changing `APP_PASSWORD` logs everyone out. **Known limit:** no rate limiting on `/api/login`, so use a long random `APP_PASSWORD` (20+ characters); real throttling needs shared state (e.g. Vercel KV) and a new dependency, so it is deferred to M8.
+- **Changed after M8** (2026-12-18): `/` is public, so anyone can open the example plan (a saved fixture, no API call). It shows the form only with a valid session, and a "Log in" prompt otherwise. Other pages still redirect to `/login`, and `/api/pipeline/*` still returns 401 without the cookie. Logging out returns to `/`.
 - **Test:** unit tests for sign/verify (tampered or expired cookie is rejected) and the login route. Then a manual check on the deployed URL in a private window.
 - **Status:** code done and checked locally against a running server. Still to do by hand: set `APP_PASSWORD` and `SESSION_SECRET` (32+ chars) in Vercel, then check the deployed URL in a private window.
 

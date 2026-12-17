@@ -55,3 +55,13 @@
 .error > svg {
   margin-top: 0.2em;
 }
+
+.back {
+  justify-self: center;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.back:hover {
+  color: var(--accent);
+}

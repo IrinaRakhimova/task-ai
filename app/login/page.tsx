@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import Mark from "@/app/components/Mark/Mark";
 import ui from "@/app/styles/ui.module.css";
@@ -71,6 +72,9 @@ export default function LoginPage() {
             </p>
           )}
         </form>
+        <Link href="/" className={styles.back}>
+          ← See the example plan without logging in
+        </Link>
       </div>
     </main>
   );

@@ -203,6 +203,7 @@
   font-weight: 550;
   line-height: 1.2;
   white-space: nowrap;
+  text-decoration: none; /* also used on links that look like buttons */
   transition:
     transform 80ms ease-out,
     box-shadow 80ms ease-out,
