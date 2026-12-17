@@ -7,7 +7,7 @@ Decisions made with the user:
 - **Vercel Hobby.** Each pipeline step is its own API route, and the browser calls them in order. No single request does the whole pipeline.
 - **Hybrid check.** Code checks the hard rules and an LLM judges whether each task really covers its checklist item. Then there is at most one repair pass.
 - **Balanced models.** Haiku 5.5 runs extract and review. Opus 5.5 runs plan and repair.
-- **Approved dependencies:** `next`, `react`, `@anthropic-ai/sdk`, `zod`, `vitest`, `@testing-library/react`. Anything else gets raised at the milestone that needs it.
+- **Approved dependencies:** `next`, `react`, `react-dom`, `@anthropic-ai/sdk`, `zod`, `vitest`, `@testing-library/react`, plus the TypeScript/lint tooling `typescript`, `@types/node`, `@types/react`, `@types/react-dom`, `eslint`, `eslint-config-next` (approved at M0). Anything else gets raised at the milestone that needs it.
 
 What the racetrack example teaches us (`evals/racetrack/`):
 - The description is about 18 KB and the checklist about 7.5 KB, roughly 7K tokens together. One call can take the whole brief, so no chunking is needed.
@@ -126,10 +126,11 @@ Rough cost per racetrack run: extract < $0.01, plan ~$0.35, review < $0.01, repa
 ## 3. Milestones
 Every milestone follows the same steps: write tests first, implement, run `npm test && npm run lint && npm run build`, make one commit per finished step, deploy. The app is live from M0.
 
-### M0 — Scaffold and first deploy
+### [x] M0 — Scaffold and first deploy
 - **Goal:** an empty Next.js TS app on Vercel with a test runner and lint.
 - **Acceptance:** `npm test` runs a trivial vitest test, `lint` and `build` pass, and the Vercel URL shows a placeholder page. The ESLint import rule for `lib/llm` is in place. The function `maxDuration` on Hobby is confirmed and written in PLAN.md.
 - **Test:** run the three commands, then open the Vercel URL.
+- **Status:** code done and checked locally. Still to do by hand: confirm the Hobby `maxDuration` and record it here, and check the placeholder page on the Vercel URL.
 
 ### M1 — Password gate
 - **Goal:** strangers can't reach the page or the API.
