@@ -145,7 +145,7 @@ Every milestone follows the same steps: write tests first, implement, run `npm t
 - **Test:** schema tests (valid and invalid cases: 5 members, deadline before start, duplicate names) and a component test for the form.
 - **Status:** code and tests done locally (schemas in `lib/schemas.ts`, racetrack fixtures in `evals/racetrack/`, form in `app/components/BriefForm.tsx`). Reviewed and committed. `@testing-library/dom` (required peer of `@testing-library/react`) is approved.
 
-### M3 — Deterministic core and plan view (still no LLM)
+### [x] M3 — Deterministic core and plan view (still no LLM)
 - **Goal:** the whole output UI works on a fixture, and the app shows something useful once deployed.
 - **Acceptance:** `capacity`, `validate`, `coverage` and `markdown` are implemented. PlanView shows milestones, tasks grouped by person, tech stack, risks, decisions, the coverage table (mandatory items first, uncovered items highlighted) and the issue list. A "Load example" button renders the racetrack fixture, and "Export Markdown" downloads a `.md` file.
 - **Test:** unit tests with deliberately broken plans, one per validate rule; a Markdown snapshot test; a manual look at the deployed example.
