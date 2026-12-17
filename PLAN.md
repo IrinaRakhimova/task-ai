@@ -168,10 +168,20 @@ Every milestone follows the same steps: write tests first, implement, run `npm t
 - **Test:** unit tests with mocks (repair triggered or skipped, max one pass); the live eval; a manual check of the coverage table.
 - **Status:** code and mocked tests done; live evals passed on 2026-12-17. Racetrack (fresh extract and plan): no repair needed, 64 of 64 mandatory items covered, 0 errors; the review marked 3 optional items missing (C66 state persistence, C67 driver-to-car assignment, C68 bonus features), shown as warnings. Seeded broken plan (unknown assignee, uncovered C5): one repair fixed all 4 problems, 0 errors, all items reviewed covered; repair 5,500 in / 2,865 out tokens, 25 s, about $0.08. Decision: after a repair the review runs once more, so the verdicts match the repaired plan; never a second repair. Still to do by hand: check the coverage table and its review column on the deployed URL. Open: the Markdown export does not include the review verdicts yet (M8).
 
-### M7 — Eval suite
+### [x] M7 — Eval suite
 - **Goal:** a way to measure quality when prompts or models change.
 - **Acceptance:** `evals/scoring.ts` scores coverage %, quote validity, error count, capacity overrun, run time and cost per case. `npm run eval` prints a table. There are 3 or more cases: racetrack, a solo-developer case with no checklist, a too-short deadline (it should report the risk rather than over-assign), and a brief you supply. Results are written down in PLAN.md as the baseline.
 - **Test:** the eval suite itself; its scorers have unit tests.
+- **Status:** suite, scorers and 3 cases done (`racetrack`, `racetrack-short` = racetrack with 2 weeks, `solo` = one developer, no checklist). Still to do: your own brief in `evals/your-brief/` (see its README), then add its row to the baseline.
+- **Baseline** (`npm run eval`, 2026-12-17; all PASS; about $0.91 in total):
+
+  | case | items | coverage | review ok | quotes | errors | warn | overrun | repaired | max step | time | cost |
+  |---|---|---|---|---|---|---|---|---|---|---|---|
+  | racetrack | 70 | 100% | 100% | 100% | 0 | 3 | 0% | yes | 111 s | 249 s | $0.56 |
+  | racetrack-short | 59 | 100% | 100% | 100% | 0 | 0 | 0% | no | 67 s | 132 s | $0.22 |
+  | solo | 0 | n/a | n/a | 100% | 0 | 0 | 0% | no | 47 s | 58 s | $0.13 |
+
+  coverage = mandatory actionable items covered by tasks; review ok = of those, the share the review calls covered; overrun = worst person over their hours. Each step stays well under the 280 s budget.
 
 ### M8 — Hardening and README
 - **Goal:** ready to share.
