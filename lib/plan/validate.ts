@@ -1,6 +1,6 @@
 // Deterministic plan checks. Returns issues; never throws.
-import type { Capacity } from "@/lib/plan/capacity";
-import type { ExtractedBrief, Plan } from "@/lib/schemas";
+import { computeCapacity, type Capacity } from "@/lib/plan/capacity";
+import type { ExtractedBrief, Plan, PlanRequest } from "@/lib/schemas";
 
 export type Issue = { severity: "error" | "warning"; code: string; message: string };
 
@@ -13,6 +13,9 @@ export type ValidateContext = {
 };
 
 const OVER_CAPACITY_LIMIT = 1.1;
+// A plan may defer a mandatory item only when the team's planned hours are at
+// least this share of its total hours. With time left, the item must be planned.
+export const DEFER_ALLOWED_FROM = 0.8;
 const EPS = 1e-9;
 
 export function validatePlan(plan: Plan, ctx: ValidateContext): Issue[] {
@@ -75,8 +78,13 @@ export function validatePlan(plan: Plan, ctx: ValidateContext): Issue[] {
   if (cycleFound) error("dependency-cycle", "Some tasks depend on each other in a cycle");
 
   // Checklist coverage
-  // An item the plan defers (won't fit before the deadline) is reported, not an error.
+  // An item the plan defers (won't fit before the deadline) is reported, not an
+  // error, but only when the team is near capacity: otherwise deferring would be
+  // a way to drop graded work, and it stays an error so repair plans it.
   const deferred = new Set((plan.deferred ?? []).map((d) => d.checklistId));
+  const plannedHours = plan.tasks.reduce((h, t) => h + t.estimateHours, 0);
+  const teamHours = ctx.capacity.perPerson.reduce((h, p) => h + p.totalHours, 0);
+  const nearCapacity = teamHours > 0 && plannedHours >= teamHours * DEFER_ALLOWED_FROM - EPS;
   for (const d of plan.deferred ?? []) {
     if (!checkById.has(d.checklistId)) error("unknown-checklist", `Deferred item ${d.checklistId} is not in the checklist`);
   }
@@ -85,7 +93,13 @@ export function validatePlan(plan: Plan, ctx: ValidateContext): Issue[] {
     const covered = plan.tasks.some((t) => t.covers.checklistIds.includes(c.id));
     if (covered) continue;
     if (deferred.has(c.id)) {
-      if (c.mandatory) warning("deferred-mandatory", `Mandatory checklist item ${c.id} won't fit before the deadline (deferred)`);
+      if (!c.mandatory) continue;
+      if (nearCapacity) warning("deferred-mandatory", `Mandatory checklist item ${c.id} won't fit before the deadline (deferred)`);
+      else
+        error(
+          "deferred-with-spare-capacity",
+          `Mandatory checklist item ${c.id} is deferred, but the team has planned only ${plannedHours} of ${teamHours} h: plan a task for it`,
+        );
       continue;
     }
     if (c.mandatory) error("uncovered-mandatory", `Mandatory checklist item ${c.id} has no task`);
@@ -116,4 +130,14 @@ export function validatePlan(plan: Plan, ctx: ValidateContext): Issue[] {
   }
 
   return issues;
+}
+
+// validatePlan with the context built from the user's request, so the routes,
+// the browser and the evals all check a plan the same way.
+export function validateForRequest(
+  plan: Plan,
+  brief: ExtractedBrief,
+  req: Pick<PlanRequest, "team" | "startDate" | "deadline">,
+): Issue[] {
+  return validatePlan(plan, { brief, team: req.team, startDate: req.startDate, deadline: req.deadline, capacity: computeCapacity(req) });
 }

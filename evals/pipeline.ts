@@ -8,7 +8,7 @@ import { runReview } from "@/lib/llm/review";
 import type { Usage } from "@/lib/llm/structured";
 import { computeCapacity } from "@/lib/plan/capacity";
 import { repairReasons } from "@/lib/plan/needs-repair";
-import { validatePlan } from "@/lib/plan/validate";
+import { validateForRequest } from "@/lib/plan/validate";
 import type { ExtractedBrief, Plan, PlanRequest } from "@/lib/schemas";
 import type { CaseRun } from "./scoring";
 
@@ -24,14 +24,13 @@ async function timed<T extends { usage: Usage }>(calls: Call[], step: Step, work
 // Steps 3 and 4: check, repair at most once, then check the repaired plan.
 export async function checkAndRepair(req: PlanRequest, brief: ExtractedBrief, plan: Plan, calls: Call[] = []) {
   const client = getClient();
-  const ctx = { brief, team: req.team, startDate: req.startDate, deadline: req.deadline, capacity: computeCapacity(req) };
   const first = await timed(calls, "review", () => runReview(brief, plan, { client }));
-  const issues = validatePlan(plan, ctx);
+  const issues = validateForRequest(plan, brief, req);
   const reasons = repairReasons(issues, first.review, brief, plan);
   if (!reasons.length) return { plan, review: first.review, issues, repaired: false, reasons };
   const repaired = await timed(calls, "repair", () => runRepair(req, brief, plan, reasons, { client }));
   const second = await timed(calls, "review", () => runReview(brief, repaired.plan, { client }));
-  return { plan: repaired.plan, review: second.review, issues: validatePlan(repaired.plan, ctx), repaired: true, reasons };
+  return { plan: repaired.plan, review: second.review, issues: validateForRequest(repaired.plan, brief, req), repaired: true, reasons };
 }
 
 export async function runCase(name: string, req: PlanRequest): Promise<CaseRun> {

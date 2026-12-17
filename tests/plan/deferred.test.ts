@@ -16,6 +16,8 @@ function deferC5(): Plan {
   return p;
 }
 const ctx = { brief, team: input.team, startDate: input.startDate, deadline: input.deadline, capacity: computeCapacity(input) };
+// The fixture plan has 60 h of tasks: 86% of this capacity, so the team is near its limit.
+const tightCtx = { ...ctx, capacity: { weeks: 1, perPerson: [{ name: "Ana", totalHours: 35 }, { name: "Ben", totalHours: 35 }] } };
 const allCovered = {
   verdicts: ["C1", "C2", "C3", "C5"].map((checklistId) => ({ checklistId, verdict: "covered" as const, note: "" })),
   missingRisks: [],
@@ -28,10 +30,26 @@ describe("deferred checklist items", () => {
     expect(PlanSchema.safeParse({ ...plan, deferred: [{ checklistId: "C5", reason: "" }] }).success).toBe(false);
   });
 
-  it("validate: a deferred mandatory item is a warning, not an error", () => {
-    const issues = validatePlan(deferC5(), ctx);
+  it("validate: a deferred mandatory item is a warning, not an error, when the team is near capacity", () => {
+    const issues = validatePlan(deferC5(), tightCtx);
     expect(issues.filter((i) => i.severity === "error")).toEqual([]);
     expect(issues).toContainEqual(expect.objectContaining({ severity: "warning", code: "deferred-mandatory" }));
+  });
+
+  it("validate: deferring a mandatory item with spare capacity is an error, so repair must plan it", () => {
+    // 60 h planned of 126 h (48%): there is time, so the deferral is not justified.
+    const p = deferC5();
+    const issues = validatePlan(p, ctx);
+    expect(issues).toContainEqual(expect.objectContaining({ severity: "error", code: "deferred-with-spare-capacity" }));
+    const reasons = repairReasons(issues, allCovered, brief, p);
+    expect(reasons.join(" ")).toMatch(/C5/);
+  });
+
+  it("validate: the threshold is 80% of the team's total hours", () => {
+    const at = (total: number) => ({ ...ctx, capacity: { weeks: 1, perPerson: [{ name: "Ana", totalHours: total / 2 }, { name: "Ben", totalHours: total / 2 }] } });
+    const codes = (total: number) => validatePlan(deferC5(), at(total)).map((i) => i.code);
+    expect(codes(75)).toContain("deferred-mandatory"); // 60 / 75 = 80%
+    expect(codes(76)).toContain("deferred-with-spare-capacity"); // 79%
   });
 
   it("validate: deferring an unknown item is an error", () => {
@@ -51,7 +69,7 @@ describe("deferred checklist items", () => {
   it("repair is not triggered by a deferred item, even when the review calls it missing", () => {
     const review = { ...allCovered, verdicts: allCovered.verdicts.map((v) => (v.checklistId === "C5" ? { ...v, verdict: "missing" as const } : v)) };
     const p = deferC5();
-    expect(repairReasons(validatePlan(p, ctx), review, brief, p)).toEqual([]);
+    expect(repairReasons(validatePlan(p, tightCtx), review, brief, p)).toEqual([]);
   });
 
   it("export lists deferred items with their reasons", () => {

@@ -176,9 +176,13 @@ export const CheckStepInputSchema = PlanStepInputSchema.extend({ plan: PlanSchem
 export type CheckStepInput = z.infer<typeof CheckStepInputSchema>;
 
 export const MAX_REPAIR_REASONS = 200;
+export const MAX_REPAIR_REASON_CHARS = 2_000;
 // Repair runs only when needed, so it needs at least one reason.
 export const RepairStepInputSchema = CheckStepInputSchema.extend({
-  reasons: z.array(z.string().min(1).max(2_000)).min(1, "Repair needs at least one problem to fix").max(MAX_REPAIR_REASONS),
+  reasons: z
+    .array(z.string().min(1).max(MAX_REPAIR_REASON_CHARS))
+    .min(1, "Repair needs at least one problem to fix")
+    .max(MAX_REPAIR_REASONS),
 });
 export type RepairStepInput = z.infer<typeof RepairStepInputSchema>;
 

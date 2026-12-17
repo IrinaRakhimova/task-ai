@@ -1,9 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { computeCapacity } from "@/lib/plan/capacity";
 import { repairReasons } from "@/lib/plan/needs-repair";
-import { validatePlan } from "@/lib/plan/validate";
+import { validateForRequest } from "@/lib/plan/validate";
 import type { Issue } from "@/lib/plan/validate";
 import type { ExtractedBrief, Plan, PlanRequest, Review } from "@/lib/schemas";
 import BriefForm from "./BriefForm";
@@ -223,16 +222,7 @@ export default function PlanRunner() {
           <PlanView
             brief={run.extracted!.brief}
             plan={run.plan!}
-            issues={
-              run.checked?.issues ??
-              validatePlan(run.plan!, {
-                brief: run.extracted!.brief,
-                team: run.request.team,
-                startDate: run.request.startDate,
-                deadline: run.request.deadline,
-                capacity: computeCapacity(run.request),
-              })
-            }
+            issues={run.checked?.issues ?? validateForRequest(run.plan!, run.extracted!.brief, run.request)}
             review={run.checked?.review}
           />
           <UsageFooter usage={usage} />

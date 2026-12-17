@@ -40,7 +40,7 @@ const partialReview = {
 };
 const checkNeedsRepair = () => json(200, { issues: [], review: partialReview, usage: { input_tokens: 1000, output_tokens: 500, calls: 1 } });
 const repairedPlan = { ...plan, milestones: plan.milestones.map((m, i) => (i === 0 ? { ...m, title: "Race setup (repaired)" } : m)) };
-const repairOk = () => ndjson({ type: "progress", phase: "writing", chars: 10, attempt: 1 }, { type: "result", plan: repairedPlan, issues: [], usage: { input_tokens: 9000, output_tokens: 20000, calls: 1 } });
+const repairOk = () => ndjson({ type: "progress", phase: "writing", chars: 10, attempt: 1 }, { type: "result", plan: repairedPlan, usage: { input_tokens: 9000, output_tokens: 20000, calls: 1 } });
 
 type Handler = () => Response | Promise<Response>;
 type Step = "extract" | "plan" | "check" | "repair";

@@ -1,7 +1,7 @@
 // Step 1: extract. Haiku reads the brief; code assigns ids and verifies quotes.
 import type Anthropic from "@anthropic-ai/sdk";
 import { ExtractedBriefSchema, ExtractOutputSchema, type ExtractedBrief, type ExtractOutput, type PlanRequest } from "@/lib/schemas";
-import { buildExtractUser, EXTRACT_SYSTEM } from "./prompts/extract";
+import { buildExtractUser, EXTRACT_SYSTEM, fence } from "./prompts/extract";
 import { callStructured, type Usage } from "./structured";
 
 const normalise = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -13,8 +13,9 @@ export async function runExtract(
   // Checklist quotes must come from the testing text; other quotes from the
   // description or the testing text. The team's notes are never a source:
   // they are the user's own words, not the brief.
-  const testing = normalise(req.testing ?? "");
-  const briefText = normalise([req.description, req.testing ?? ""].join("\n"));
+  // Check against the text the model was shown, with section tags removed (see fence).
+  const testing = normalise(fence(req.testing ?? ""));
+  const briefText = normalise(fence([req.description, req.testing ?? ""].join("\n")));
   const inText = (text: string, quote: string) => normalise(quote).length > 0 && text.includes(normalise(quote));
   const sources = {
     requirements: { text: briefText, name: "the description or testing text" },

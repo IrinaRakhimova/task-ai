@@ -4,9 +4,12 @@ import { clientIp, createLoginLimiter, getLoginLimiter } from "@/lib/rate-limit"
 const req = (headers: Record<string, string>) => new Request("http://localhost/api/login", { headers });
 
 describe("clientIp", () => {
-  it("uses the first address in x-forwarded-for, then x-real-ip", () => {
-    expect(clientIp(req({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }))).toBe("203.0.113.7");
-    expect(clientIp(req({ "x-real-ip": "198.51.100.2" }))).toBe("198.51.100.2");
+  it("prefers x-real-ip, which the platform sets, over x-forwarded-for, which a client can fake", () => {
+    expect(clientIp(req({ "x-real-ip": "198.51.100.2", "x-forwarded-for": "1.1.1.1" }))).toBe("198.51.100.2");
+  });
+
+  it("without x-real-ip, uses the last x-forwarded-for entry (added by the nearest proxy), not the client's first", () => {
+    expect(clientIp(req({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }))).toBe("10.0.0.1");
     expect(clientIp(req({}))).toBe("unknown");
   });
 });

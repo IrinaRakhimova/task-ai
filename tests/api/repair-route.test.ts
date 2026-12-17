@@ -51,7 +51,7 @@ describe("POST /api/pipeline/repair", () => {
     expect(stream).not.toHaveBeenCalled();
   });
 
-  it("streams progress, then the repaired plan with its re-validated issues", async () => {
+  it("streams progress, then the repaired plan (the check step re-validates it)", async () => {
     const repaired = structuredClone(plan);
     reply(JSON.stringify(repaired));
     const broken = structuredClone(plan);
@@ -62,7 +62,7 @@ describe("POST /api/pipeline/repair", () => {
     expect(all.some((e) => e.type === "progress")).toBe(true);
     const last = all.at(-1);
     expect(last).toMatchObject({ type: "result", plan: repaired, usage: { calls: 1 } });
-    expect(last.issues.filter((i: { severity: string }) => i.severity === "error")).toEqual([]);
+    expect(last.issues).toBeUndefined();
     expect(stream).toHaveBeenCalledTimes(1);
   });
 

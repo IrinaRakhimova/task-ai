@@ -9,10 +9,15 @@ export const LOGIN_WINDOW = "10 m";
 export type LimitResult = { allowed: true } | { allowed: false; retryAfterSec: number };
 export type LoginLimiter = (ip: string) => Promise<LimitResult>;
 
-// The client's address. On Vercel the first x-forwarded-for entry is the real client.
+// The client's address, as the rate-limit key. x-real-ip is set by the platform
+// (Vercel) and can't be chosen by the client. Without it, use the last
+// x-forwarded-for entry, which the nearest proxy appended; the first entry is
+// whatever the client sent, so trusting it would let anyone pick a fresh key.
 export function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || request.headers.get("x-real-ip")?.trim() || "unknown";
+  const real = request.headers.get("x-real-ip")?.trim();
+  if (real) return real;
+  const hops = (request.headers.get("x-forwarded-for") ?? "").split(",").map((h) => h.trim()).filter(Boolean);
+  return hops.at(-1) ?? "unknown";
 }
 
 // Fails open: if Redis can't be reached, logins still work (the password still
