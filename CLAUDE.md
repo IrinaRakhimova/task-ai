@@ -17,3 +17,7 @@ using a 3-step LLM pipeline. Spec: SPEC.md. Roadmap and status: PLAN.md.
 - Write tests before implementation; run tests + lint before saying a task is done
 - Small commits, one per finished step
 - Don't add dependencies without asking me first
+- Next.js 16: use proxy.ts, never middleware.ts
+- Only dependencies from PLAN.md's approved list; ask before adding any other
+- Keep command output short: report failures, not full logs
+- For searches across many files, use the codebase-explorer subagent
