@@ -89,6 +89,18 @@ export const ExtractedBriefSchema = z.object({
 
 export type ExtractedBrief = z.infer<typeof ExtractedBriefSchema>;
 
+// What the model returns for extract: the same shape without ids (code assigns them).
+export const ExtractOutputSchema = z.object({
+  title: z.string().min(1),
+  summary: z.string().min(1),
+  requirements: z.array(RequirementSchema.omit({ id: true })),
+  checklist: z.array(ChecklistItemSchema.omit({ id: true })),
+  constraints: z.array(ConstraintSchema.omit({ id: true })),
+  openQuestions: z.array(z.string().min(1)),
+});
+
+export type ExtractOutput = z.infer<typeof ExtractOutputSchema>;
+
 // ---- Plan output ----------------------------------------------------------
 
 const level = z.enum(["low", "med", "high"]);

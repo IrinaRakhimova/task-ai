@@ -118,7 +118,7 @@ Repair runs if 3a has errors or 3b marks a mandatory item `missing` or `partial`
 | `stop_reason: "max_tokens"` | one retry with 2× max_tokens, then an error |
 | JSON fails zod (refinements the constrained schema can't express: dates, cross-field rules, quotes) | **one fix-retry**: append the zod error list and ask for corrected JSON, then a typed `PipelineError` |
 | semantic problems | steps 3–4 above, one repair pass at most |
-| time limit | each route sets `maxDuration`, and the SDK timeout is set just below it. Check the real Hobby limit in M0. |
+| time limit | each route sets `maxDuration = 300` (Vercel Hobby with fluid compute: default and maximum are both 300 s, confirmed in the Vercel docs on 2026-12-17), and the SDK timeout is 280 s, just below it. |
 
 Errors reach the UI as `{ step, kind, message }`, and the user can retry the failed step without redoing the earlier ones.
 
@@ -131,7 +131,7 @@ Every milestone follows the same steps: write tests first, implement, run `npm t
 - **Goal:** an empty Next.js TS app on Vercel with a test runner and lint.
 - **Acceptance:** `npm test` runs a trivial vitest test, `lint` and `build` pass, and the Vercel URL shows a placeholder page. The ESLint import rule for `lib/llm` is in place. The function `maxDuration` on Hobby is confirmed and written in PLAN.md.
 - **Test:** run the three commands, then open the Vercel URL.
-- **Status:** code done and checked locally. Still to do by hand: confirm the Hobby `maxDuration` and record it here, and check the placeholder page on the Vercel URL.
+- **Status:** code done and checked locally. Hobby `maxDuration` confirmed as 300 s (see the retry table). Still to do by hand: check the placeholder page on the Vercel URL.
 
 ### [x] M1 — Password gate
 - **Goal:** strangers can't reach the page or the API.
@@ -154,6 +154,7 @@ Every milestone follows the same steps: write tests first, implement, run `npm t
 - **Goal:** the first real LLM call, done robustly.
 - **Acceptance:** `callStructured` and `/api/pipeline/extract` work. IDs are assigned by code and quotes are verified. On racetrack, every checklist item has a quote found verbatim, the reviewer instructions are flagged `actionable: false`, the checklist count lands in the range in `expected.json`, and Socket.IO, Node.js, npm start/dev and env-var keys come out as constraints. The UI shows the extracted brief.
 - **Test:** unit tests with a mocked SDK for each row of the retry table (zod-fail then fix, refusal, max_tokens). The live eval runs with `RUN_LIVE_EVALS=1 npm test -- evals`, with your API key in `.env.local`.
+- **Status:** code and mocked tests done locally; live eval not run yet. Decisions: a quote that still can't be found after the one fix-retry is dropped and shown as a warning, instead of failing the step; the Opus refusal fallback (`fallbacks: "default"`) is added in M5, the first step that uses Opus. Needs `ANTHROPIC_API_KEY` in Vercel.
 
 ### M5 — Plan step
 - **Goal:** extract → plan end to end in the deployed app.

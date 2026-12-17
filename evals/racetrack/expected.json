@@ -1,0 +1,5 @@
+{
+  "checklist": { "min": 45, "max": 75 },
+  "reviewerInstructions": ["Clone the repository", "Click accept if you understand"],
+  "constraintKeywords": ["Socket.IO", "Node", "npm start", "npm run dev", "environment variable"]
+}
