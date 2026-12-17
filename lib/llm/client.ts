@@ -4,12 +4,16 @@ import Anthropic from "@anthropic-ai/sdk";
 export type Step = "extract" | "plan" | "review" | "repair";
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
-export const MODELS: Record<Step, { model: string; effort: Effort; maxTokens: number }> = {
-  extract: { model: "claude-haiku-5-5", effort: "low", maxTokens: 32_000 },
-  plan: { model: "claude-opus-5-5", effort: "high", maxTokens: 32_000 },
-  review: { model: "claude-haiku-5-5", effort: "medium", maxTokens: 16_000 },
-  repair: { model: "claude-opus-5-5", effort: "high", maxTokens: 32_000 },
+// fallback: retry a refused request on Anthropic's recommended model for that
+// refusal category (server-side, beta). Haiku 5.5 has no server-side fallback.
+export const MODELS: Record<Step, { model: string; effort: Effort; maxTokens: number; fallback: boolean }> = {
+  extract: { model: "claude-haiku-5-5", effort: "low", maxTokens: 32_000, fallback: false },
+  plan: { model: "claude-opus-5-5", effort: "high", maxTokens: 32_000, fallback: true },
+  review: { model: "claude-haiku-5-5", effort: "medium", maxTokens: 16_000, fallback: false },
+  repair: { model: "claude-opus-5-5", effort: "high", maxTokens: 32_000, fallback: true },
 };
+
+export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
 // Vercel Hobby functions can run for at most 300 s (fluid compute), and each
 // route sets maxDuration = 300. callStructured gives the whole step (every SDK

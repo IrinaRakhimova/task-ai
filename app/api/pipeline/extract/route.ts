@@ -1,8 +1,7 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
 import { getClient } from "@/lib/llm/client";
+import { toStepError } from "@/lib/llm/errors";
 import { runExtract } from "@/lib/llm/extract";
-import { PipelineError } from "@/lib/llm/structured";
 import { PlanRequestSchema } from "@/lib/schemas";
 
 // Vercel Hobby allows up to 300 s per function (fluid compute).
@@ -29,12 +28,7 @@ export async function POST(request: Request) {
     const result = await runExtract(parsed.data, { client: getClient() });
     return NextResponse.json(result);
   } catch (e) {
-    if (e instanceof PipelineError) return fail(502, e.kind, e.message);
-    if (e instanceof Anthropic.APIError) {
-      console.error(`extract: Anthropic API error ${e.status}`);
-      return fail(502, "api", `The AI service returned an error (${e.status ?? "no status"}). Try again.`);
-    }
-    console.error("extract: unexpected error", e instanceof Error ? e.message : e);
-    return fail(500, "internal", "Something went wrong while extracting the brief.");
+    const { status, error } = toStepError("extract", e);
+    return fail(status, error.kind, error.message);
   }
 }

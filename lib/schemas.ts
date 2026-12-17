@@ -160,6 +160,10 @@ export const PlanSchema = z.object({
 
 export type Plan = z.infer<typeof PlanSchema>;
 
+// What the browser sends to the plan route: its own request plus step 1's output.
+export const PlanStepInputSchema = z.object({ request: PlanRequestSchema, brief: ExtractedBriefSchema });
+export type PlanStepInput = z.infer<typeof PlanStepInputSchema>;
+
 // ---- Review output --------------------------------------------------------
 
 export const ReviewSchema = z.object({

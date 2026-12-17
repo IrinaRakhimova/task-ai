@@ -156,3 +156,94 @@ describe("callStructured", () => {
     });
   });
 });
+
+describe("Opus steps: server-side refusal fallback", () => {
+  const planBase = { ...base, step: "plan" as const };
+  function betaFake(...responses: unknown[]) {
+    const stream = vi.fn();
+    for (const r of responses) stream.mockReturnValueOnce({ finalMessage: async () => r, on: vi.fn() });
+    const plain = vi.fn();
+    return { client: { messages: { stream: plain }, beta: { messages: { stream } } } as never, stream, plain };
+  }
+
+  it("asks for the default fallback on the beta endpoint for plan", async () => {
+    const { client, stream, plain } = betaFake(msg('{"n":1}'));
+    await callStructured({ ...planBase, client });
+    expect(plain).not.toHaveBeenCalled();
+    const req = stream.mock.calls[0][0];
+    expect(req.model).toBe(MODELS.plan.model);
+    expect(req.fallbacks).toBe("default");
+    expect(req.betas).toEqual(["server-side-fallback-2026-07-01"]);
+  });
+
+  it("does not ask for a fallback for Haiku steps (Haiku has none)", async () => {
+    const { client, stream } = fake(msg('{"n":1}'));
+    await callStructured({ ...base, client });
+    expect(stream.mock.calls[0][0].fallbacks).toBeUndefined();
+    expect(stream.mock.calls[0][0].betas).toBeUndefined();
+  });
+
+  it("still throws a refusal error when the fallback also declines", async () => {
+    const { client } = betaFake(msg("", "refusal"));
+    expect(await callStructured({ ...planBase, client }).catch((e) => e)).toMatchObject({ step: "plan", kind: "refusal" });
+  });
+
+  it("counts the tokens of every attempt, not only the model that answered", async () => {
+    const served = {
+      ...msg('{"n":1}'),
+      usage: {
+        input_tokens: 400,
+        output_tokens: 200,
+        iterations: [
+          { type: "message", model: "claude-opus-5-5", input_tokens: 500, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+          { type: "fallback_message", model: "other", input_tokens: 400, output_tokens: 200, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+        ],
+      },
+    };
+    const { client } = betaFake(served);
+    const { usage } = await callStructured({ ...planBase, client });
+    expect(usage).toMatchObject({ input_tokens: 900, output_tokens: 250, calls: 1 });
+  });
+
+  it("on a fix-retry, keeps the fallback block and drops thinking from before it", async () => {
+    const first = {
+      content: [
+        { type: "thinking", thinking: "", signature: "a" },
+        { type: "fallback", from: { model: "claude-opus-5-5" }, to: { model: "other" }, trigger: { type: "refusal", category: null } },
+        { type: "thinking", thinking: "", signature: "b" },
+        { type: "text", text: '{"n":0}' },
+      ],
+      stop_reason: "end_turn",
+      usage: { input_tokens: 1, output_tokens: 1 },
+    };
+    const { client, stream } = betaFake(first, msg('{"n":2}'));
+    await callStructured({ ...planBase, client });
+    const echoed = stream.mock.calls[1][0].messages[1].content.map((b: { type: string; signature?: string }) => b.signature ?? b.type);
+    expect(echoed).toEqual(["fallback", "b", "text"]);
+  });
+});
+
+describe("progress", () => {
+  it("reports thinking, then writing with the output size so far", async () => {
+    const handlers: Record<string, (delta: string, snapshot: string) => void> = {};
+    const stream = vi.fn(() => ({
+      on(event: string, fn: (d: string, s: string) => void) {
+        handlers[event] = fn;
+        return this;
+      },
+      finalMessage: async () => {
+        handlers.thinking?.("hm", "hm");
+        handlers.text?.('{"n"', '{"n"');
+        handlers.text?.(":1}", '{"n":1}');
+        return msg('{"n":1}');
+      },
+    }));
+    const events: unknown[] = [];
+    await callStructured({ ...base, client: { messages: { stream } } as never, onProgress: (p) => events.push(p) });
+    expect(events).toEqual([
+      { phase: "thinking", attempt: 1 },
+      { phase: "writing", chars: 4, attempt: 1 },
+      { phase: "writing", chars: 7, attempt: 1 },
+    ]);
+  });
+});
