@@ -133,10 +133,11 @@ Every milestone follows the same steps: write tests first, implement, run `npm t
 - **Test:** run the three commands, then open the Vercel URL.
 - **Status:** code done and checked locally. Still to do by hand: confirm the Hobby `maxDuration` and record it here, and check the placeholder page on the Vercel URL.
 
-### M1 — Password gate
+### [x] M1 — Password gate
 - **Goal:** strangers can't reach the page or the API.
 - **Acceptance:** without the cookie, `/` redirects to `/login` and `/api/pipeline/*` returns 401. A wrong password shows an error. The right one sets an HttpOnly signed cookie with an expiry. `APP_PASSWORD` and `SESSION_SECRET` live only in Vercel env vars. `SESSION_SECRET` must be at least 32 characters (shorter fails closed). `POST /api/logout` clears the cookie. The signature covers the password, so changing `APP_PASSWORD` logs everyone out. **Known limit:** no rate limiting on `/api/login`, so use a long random `APP_PASSWORD` (20+ characters); real throttling needs shared state (e.g. Vercel KV) and a new dependency, so it is deferred to M8.
 - **Test:** unit tests for sign/verify (tampered or expired cookie is rejected) and the login route. Then a manual check on the deployed URL in a private window.
+- **Status:** code done and checked locally against a running server. Still to do by hand: set `APP_PASSWORD` and `SESSION_SECRET` (32+ chars) in Vercel, then check the deployed URL in a private window.
 
 ### M2 — Schemas, input form and racetrack fixture (no LLM)
 - **Goal:** every data shape is defined, and the form produces a valid `PlanRequest`.
