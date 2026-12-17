@@ -247,3 +247,26 @@ describe("progress", () => {
     ]);
   });
 });
+
+describe("SIMULATE_LLM_FAILURE (manual testing of error paths)", () => {
+  afterEach(() => {
+    delete process.env.SIMULATE_LLM_FAILURE;
+  });
+
+  it("fails the named step with the named kind, without calling the API", async () => {
+    process.env.SIMULATE_LLM_FAILURE = "extract:timeout";
+    const { client, stream } = fake(msg('{"n":1}'));
+    const err = await callStructured({ ...base, client }).catch((e) => e);
+    expect(err).toBeInstanceOf(PipelineError);
+    expect(err).toMatchObject({ step: "extract", kind: "timeout" });
+    expect(err.message).toMatch(/simulated/i);
+    expect(stream).not.toHaveBeenCalled();
+  });
+
+  it("leaves other steps alone, and accepts a list", async () => {
+    process.env.SIMULATE_LLM_FAILURE = "plan:refusal,review:invalid_output";
+    const { client } = fake(msg('{"n":1}'));
+    expect((await callStructured({ ...base, client })).data).toEqual({ n: 1 });
+  });
+});
+

@@ -20,6 +20,8 @@ const CaseFileSchema = z.object({
     emptyChecklist: z.boolean().optional(),
     riskPattern: z.string().optional(),
     minHoursPerMandatoryItem: z.number().optional(),
+    minDeferred: z.number().optional(),
+    maxDeferred: z.number().optional(),
   }),
 });
 

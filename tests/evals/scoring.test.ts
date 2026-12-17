@@ -175,3 +175,31 @@ describe("withTimeout", () => {
   });
 });
 
+describe("deferred items (M8)", () => {
+  const deferC5 = () => {
+    const p = structuredClone(plan);
+    for (const t of p.tasks) t.covers.checklistIds = t.covers.checklistIds.filter((id) => id !== "C5");
+    p.deferred = [{ checklistId: "C5", reason: "won't fit" }];
+    return p;
+  };
+
+  it("counts deferred items, and spreads hours over the mandatory items actually planned", () => {
+    const p = deferC5();
+    const total = p.tasks.reduce((h, t) => h + t.estimateHours, 0);
+    const s = scoreRun(run({ plan: p }), {});
+    expect(s.deferred).toBe(1);
+    expect(s.hoursPerMandatoryItem).toBeCloseTo(total / 3);
+  });
+
+  it("checks the expected number of deferred items", () => {
+    const p = deferC5();
+    expect(scoreRun(run({ plan: p }), { maxDeferred: 0 }).failures.join(" ")).toMatch(/deferred/);
+    expect(scoreRun(run(), { minDeferred: 1 }).failures.join(" ")).toMatch(/deferred/);
+    expect(scoreRun(run({ plan: p }), { minDeferred: 1, maxDeferred: 5 }).failures).toEqual([]);
+  });
+
+  it("shows the deferred count in the table", () => {
+    expect(formatTable([scoreRun(run({ plan: deferC5() }), {})]).split("\n")[0]).toMatch(/deferred/);
+  });
+});
+

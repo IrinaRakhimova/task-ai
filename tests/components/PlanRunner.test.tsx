@@ -214,4 +214,38 @@ describe("PlanRunner", () => {
     expect(calls(fetchMock, "/plan")).toHaveLength(1);
     expect(calls(fetchMock, "/check")).toHaveLength(2);
   });
+
+  it("still shows the plan, without verdicts, when the check step fails", async () => {
+    routes({ extract: [extractOk], plan: [planOk], check: [() => json(502, { step: "check", kind: "timeout", message: "The AI service took too long to answer." })] });
+    render(<PlanRunner />);
+    submitValid();
+    await screen.findByText(/Step "check" failed/);
+    expect(screen.getByText(plan.milestones[0].title)).toBeTruthy();
+    expect(screen.getByText(/not reviewed yet/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Export/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  });
+
+  it("still shows the first plan and its verdicts when the repair step fails", async () => {
+    routes({
+      extract: [extractOk],
+      plan: [planOk],
+      check: [checkNeedsRepair],
+      repair: [() => ndjson({ type: "error", step: "repair", kind: "refusal", message: "The model declined to process this request." })],
+    });
+    render(<PlanRunner />);
+    submitValid();
+    await screen.findByText(/Step "repair" failed/);
+    expect(screen.getByText(plan.milestones[0].title)).toBeTruthy();
+    expect(screen.getAllByText(/partial: No task sorts by lap time/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/repair did not finish/i)).toBeTruthy();
+  });
+
+  it("explains what to do for each kind of failure", async () => {
+    routes({ extract: [() => json(502, { step: "extract", kind: "overloaded", message: "The AI service is overloaded (529)." })] });
+    render(<PlanRunner />);
+    submitValid();
+    await screen.findByText(/overloaded/);
+    expect(screen.getByText(/wait a minute/i)).toBeTruthy();
+  });
 });

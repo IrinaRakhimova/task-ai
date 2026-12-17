@@ -56,4 +56,10 @@ describe("buildReviewUser", () => {
     expect(user).toContain(t2.description);
     expect(user).not.toContain("Reviewer clones the repository");
   });
+
+  it("marks items the plan deferred, with the plan's reason", () => {
+    const p = { ...plan, deferred: [{ checklistId: "C5", reason: "No time left for sorting" }] };
+    const user = buildReviewUser(brief, p);
+    expect(user).toContain("No time left for sorting");
+  });
 });

@@ -64,4 +64,11 @@ describe("loadCases", () => {
     const [racetrack] = loadCases(undefined, ["racetrack"]);
     expect(racetrack.expect.minMandatoryCoveragePct).toBe(100);
   });
+
+  it("expects racetrack to fit (nothing deferred) and the short case to defer something", () => {
+    const [racetrack, short] = loadCases(undefined, ["racetrack", "racetrack-short"]);
+    expect(racetrack.expect.maxDeferred).toBe(0);
+    expect(short.expect.minDeferred).toBeGreaterThanOrEqual(1);
+  });
 });
+

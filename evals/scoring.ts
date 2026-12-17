@@ -50,6 +50,9 @@ export type Expect = {
   riskPattern?: string; // case-insensitive regex; some plan risk or mitigation must match
   // Catches estimates squeezed to fit a deadline: the full racetrack plan has about 1.6 h per item.
   minHoursPerMandatoryItem?: number;
+  // Checklist items the plan says won't fit before the deadline.
+  minDeferred?: number;
+  maxDeferred?: number;
 };
 
 export type Score = {
@@ -61,7 +64,8 @@ export type Score = {
   errors: number;
   warnings: number;
   overrunPct: number; // worst person, 0 when everyone fits
-  hoursPerMandatoryItem: number | null; // all planned hours / mandatory actionable items
+  hoursPerMandatoryItem: number | null; // all planned hours / mandatory items covered by tasks
+  deferred: number; // checklist items the plan says won't fit
   repaired: boolean;
   maxStepSec: number; // longest single call: compare with the 280 s step budget
   totalSec: number;
@@ -98,7 +102,9 @@ export function scoreRun(run: CaseRun, expect: Expect): Score {
     errors: run.issues.filter((i) => i.severity === "error").length,
     warnings: run.issues.filter((i) => i.severity === "warning").length,
     overrunPct,
-    hoursPerMandatoryItem: mandatory.length ? plan.tasks.reduce((h, t) => h + t.estimateHours, 0) / mandatory.length : null,
+    // Over the items actually planned, so deferring work doesn't make the estimates look squeezed.
+    hoursPerMandatoryItem: coverage.mandatoryCovered ? plan.tasks.reduce((h, t) => h + t.estimateHours, 0) / coverage.mandatoryCovered : null,
+    deferred: plan.deferred?.length ?? 0,
     repaired: run.repaired,
     maxStepSec: Math.max(0, ...run.calls.map((c) => c.ms)) / 1000,
     totalSec: run.totalMs / 1000,
@@ -120,6 +126,10 @@ export function scoreRun(run: CaseRun, expect: Expect): Score {
     f.push(`capacity overrun ${score.overrunPct.toFixed(0)}% > ${expect.maxOverrunPct}%`);
   if (expect.minQuoteValidityPct !== undefined && score.quoteValidityPct < expect.minQuoteValidityPct)
     f.push(`quote validity ${score.quoteValidityPct.toFixed(0)}% < ${expect.minQuoteValidityPct}%`);
+  if (expect.minDeferred !== undefined && score.deferred < expect.minDeferred)
+    f.push(`${score.deferred} deferred items < ${expect.minDeferred}: the plan should say what won't fit`);
+  if (expect.maxDeferred !== undefined && score.deferred > expect.maxDeferred)
+    f.push(`${score.deferred} deferred items > ${expect.maxDeferred}`);
   if (expect.emptyChecklist && score.checklist > 0) f.push(`checklist has ${score.checklist} items, expected none`);
   if (expect.riskPattern) {
     const re = new RegExp(expect.riskPattern, "i");
@@ -133,11 +143,12 @@ const fmtPct = (v: number | null) => (v === null ? "n/a" : `${Math.round(v)}%`);
 export type Crashed = { name: string; reason: string };
 
 export function formatTable(scores: Score[], crashed: Crashed[] = []): string {
-  const header = ["case", "items", "coverage", "review ok", "quotes", "errors", "warn", "overrun", "h/item", "repaired", "max step", "time", "cost", "result"];
+  const header = ["case", "items", "coverage", "deferred", "review ok", "quotes", "errors", "warn", "overrun", "h/item", "repaired", "max step", "time", "cost", "result"];
   const rows = scores.map((s) => [
     s.name,
     String(s.checklist),
     fmtPct(s.mandatoryCoveragePct),
+    String(s.deferred),
     fmtPct(s.reviewCoveredPct),
     fmtPct(s.quoteValidityPct),
     String(s.errors),

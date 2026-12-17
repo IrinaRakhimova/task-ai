@@ -61,4 +61,11 @@ describe("POST /api/pipeline/extract", () => {
     expect(res.status).toBe(502);
     expect(await res.json()).toMatchObject({ step: "extract", kind: "refusal" });
   });
+
+  it("rejects a body over the size limit with 413 and a typed error, before parsing", async () => {
+    const res = await post({ ...valid, description: "x".repeat(300_000) });
+    expect(res.status).toBe(413);
+    expect(await res.json()).toMatchObject({ step: "extract", kind: "too_large" });
+    expect(stream).not.toHaveBeenCalled();
+  });
 });

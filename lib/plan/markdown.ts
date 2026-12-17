@@ -1,12 +1,12 @@
 // Plan -> Markdown for export. Pure, no LLM.
 import { buildCoverage } from "@/lib/plan/coverage";
 import type { Issue } from "@/lib/plan/validate";
-import type { ExtractedBrief, Plan } from "@/lib/schemas";
+import type { ExtractedBrief, Plan, Review } from "@/lib/schemas";
 
 // Keep one table cell per column: escape pipes and flatten newlines.
 const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\s*\n\s*/g, " ");
 
-export function planToMarkdown(brief: ExtractedBrief, plan: Plan, issues: Issue[]): string {
+export function planToMarkdown(brief: ExtractedBrief, plan: Plan, issues: Issue[], review?: Review): string {
   const out: string[] = [];
   out.push(`# ${brief.title}`, "", brief.summary, "");
 
@@ -37,6 +37,11 @@ export function planToMarkdown(brief: ExtractedBrief, plan: Plan, issues: Issue[
     out.push(`- ${r.risk} (likelihood ${r.likelihood}, impact ${r.impact}). Mitigation: ${r.mitigation}`);
   }
   out.push("");
+  if (review?.missingRisks.length) {
+    out.push("Risks the reviewer added:", "");
+    for (const r of review.missingRisks) out.push(`- ${r}`);
+    out.push("");
+  }
 
   out.push("## Decisions", "");
   for (const d of plan.decisions) out.push(`- **${d.question}** ${d.decision}. ${d.reason}`);
@@ -44,13 +49,24 @@ export function planToMarkdown(brief: ExtractedBrief, plan: Plan, issues: Issue[
 
   const cov = buildCoverage(brief, plan);
   out.push("## Coverage", "");
-  out.push(`Mandatory items covered: ${cov.mandatoryCovered} of ${cov.mandatoryTotal}`, "");
-  out.push("| Item | Mandatory | Covered by |", "| --- | --- | --- |");
+  const deferredNote = cov.mandatoryDeferred ? ` (${cov.mandatoryDeferred} deferred)` : "";
+  out.push(`Mandatory items covered: ${cov.mandatoryCovered} of ${cov.mandatoryTotal}${deferredNote}`, "");
+  const verdicts = new Map(review?.verdicts.map((v) => [v.checklistId, v]));
+  out.push(review ? "| Item | Mandatory | Covered by | Review |" : "| Item | Mandatory | Covered by |", review ? "| --- | --- | --- | --- |" : "| --- | --- | --- |");
   for (const r of cov.rows) {
-    const by = r.taskIds.length ? r.taskIds.join(", ") : r.uncovered ? "**not covered**" : "—";
-    out.push(`| ${cell(`${r.item.id} ${r.item.text}`)} | ${r.item.mandatory ? "yes" : "no"} | ${cell(by)} |`);
+    const by = r.taskIds.length ? r.taskIds.join(", ") : r.deferred !== null ? "deferred" : r.uncovered ? "**not covered**" : "—";
+    const v = verdicts.get(r.item.id);
+    const rev = review ? ` ${cell(v ? `${v.verdict}: ${v.note}` : "—")} |` : "";
+    out.push(`| ${cell(`${r.item.id} ${r.item.text}`)} | ${r.item.mandatory ? "yes" : "no"} | ${cell(by)} |${rev}`);
   }
   out.push("");
+
+  if (plan.deferred?.length) {
+    out.push("## Won't fit before the deadline", "");
+    const items = new Map(brief.checklist.map((c) => [c.id, c]));
+    for (const d of plan.deferred) out.push(`- **${d.checklistId}** ${items.get(d.checklistId)?.text ?? ""}: ${d.reason}`);
+    out.push("");
+  }
 
   out.push("## Issues", "");
   if (issues.length === 0) out.push("No issues.");

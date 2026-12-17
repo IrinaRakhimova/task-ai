@@ -9,7 +9,7 @@ type Props = { brief: ExtractedBrief; plan: Plan; issues: Issue[]; review?: Revi
 
 export default function PlanView({ brief, plan, issues, review }: Props) {
   const coverage = buildCoverage(brief, plan);
-  const markdown = planToMarkdown(brief, plan, issues);
+  const markdown = planToMarkdown(brief, plan, issues, review);
   const filename = `${brief.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "plan"}.md`;
   const people = [...new Set(plan.tasks.map((t) => t.assignee))];
 
@@ -91,7 +91,26 @@ export default function PlanView({ brief, plan, issues, review }: Props) {
         </ul>
       </section>
 
-      <CoverageTable rows={coverage.rows} mandatoryCovered={coverage.mandatoryCovered} mandatoryTotal={coverage.mandatoryTotal} review={review} />
+      <CoverageTable
+        rows={coverage.rows}
+        mandatoryCovered={coverage.mandatoryCovered}
+        mandatoryTotal={coverage.mandatoryTotal}
+        mandatoryDeferred={coverage.mandatoryDeferred}
+        review={review}
+      />
+
+      {plan.deferred.length > 0 && (
+        <section>
+          <h2>Won&apos;t fit before the deadline</h2>
+          <ul>
+            {plan.deferred.map((d) => (
+              <li key={d.checklistId}>
+                <strong>{d.checklistId}</strong> {brief.checklist.find((c) => c.id === d.checklistId)?.text}: {d.reason}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section>
         <h2>Issues</h2>

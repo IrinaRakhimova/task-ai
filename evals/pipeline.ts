@@ -27,7 +27,7 @@ export async function checkAndRepair(req: PlanRequest, brief: ExtractedBrief, pl
   const ctx = { brief, team: req.team, startDate: req.startDate, deadline: req.deadline, capacity: computeCapacity(req) };
   const first = await timed(calls, "review", () => runReview(brief, plan, { client }));
   const issues = validatePlan(plan, ctx);
-  const reasons = repairReasons(issues, first.review, brief);
+  const reasons = repairReasons(issues, first.review, brief, plan);
   if (!reasons.length) return { plan, review: first.review, issues, repaired: false, reasons };
   const repaired = await timed(calls, "repair", () => runRepair(req, brief, plan, reasons, { client }));
   const second = await timed(calls, "review", () => runReview(brief, repaired.plan, { client }));

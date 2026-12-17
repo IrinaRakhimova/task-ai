@@ -70,4 +70,16 @@ describe("PlanView", () => {
     render(<PlanView {...props()} />);
     expect(screen.getAllByRole("row")[0].textContent).not.toContain("Review");
   });
+
+  it("shows deferred items in the coverage table and in their own section", () => {
+    const p = structuredClone(plan);
+    for (const t of p.tasks) t.covers.checklistIds = t.covers.checklistIds.filter((id) => id !== "C5");
+    p.deferred = [{ checklistId: "C5", reason: "Sorting won't fit in the hours left" }];
+    render(<PlanView brief={brief} plan={p} issues={[]} />);
+    const row = screen.getAllByRole("row").find((r) => r.textContent?.includes("C5"))!;
+    expect(row.textContent).toContain("deferred");
+    expect(screen.getByText(/1 deferred/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /Won't fit before the deadline/ })).toBeTruthy();
+    expect(screen.getAllByText(/Sorting won't fit in the hours left/).length).toBeGreaterThan(0);
+  });
 });

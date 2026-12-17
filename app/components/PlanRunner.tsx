@@ -1,13 +1,16 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { computeCapacity } from "@/lib/plan/capacity";
 import { repairReasons } from "@/lib/plan/needs-repair";
+import { validatePlan } from "@/lib/plan/validate";
 import type { Issue } from "@/lib/plan/validate";
 import type { ExtractedBrief, Plan, PlanRequest, Review } from "@/lib/schemas";
 import BriefForm from "./BriefForm";
 import ExtractedBriefView, { type UsageSummary } from "./ExtractedBriefView";
 import PipelineProgress, { type StepName, type StepProgress } from "./PipelineProgress";
 import PlanView from "./PlanView";
+import { adviceFor } from "./step-errors";
 
 type ExtractResult = { brief: ExtractedBrief; warnings: string[]; usage: UsageSummary };
 type CheckResult = { issues: Issue[]; review: Review; usage: UsageSummary };
@@ -111,7 +114,7 @@ export default function PlanRunner() {
           if (!out) return;
           r = { ...r, checked: out, usages: [...r.usages, out.usage] };
           // Repair at most once: after a repair, what is left stays visible as issues.
-          const reasons = r.repaired ? [] : repairReasons(out.issues, out.review, brief!);
+          const reasons = r.repaired ? [] : repairReasons(out.issues, out.review, brief!, r.plan!);
           if (reasons.length) r = { ...r, reasons };
           step = reasons.length ? "repair" : null;
           break;
@@ -163,7 +166,10 @@ export default function PlanRunner() {
     }),
     { input_tokens: 0, output_tokens: 0, calls: 0 },
   );
-  const done = status.state === "done" && run?.extracted && run.plan && run.checked;
+  // A plan is shown when the run is done, and also when a later step (check or
+  // repair) failed: the plan and its export still work, without what is missing.
+  const failedStep = status.state === "error" ? status.step : null;
+  const showPlan = run?.extracted && run.plan && (status.state === "done" || failedStep === "check" || failedStep === "repair");
 
   return (
     <>
@@ -174,12 +180,13 @@ export default function PlanRunner() {
           <p>
             Step &quot;{error.step}&quot; failed: {error.message}
           </p>
+          <p>{adviceFor(error.kind)}</p>
           <button type="button" onClick={retry}>
             Retry
           </button>
         </div>
       )}
-      {done ? (
+      {showPlan ? (
         <>
           {run.extracted!.warnings.length > 0 && (
             <section>
@@ -190,6 +197,17 @@ export default function PlanRunner() {
                 ))}
               </ul>
             </section>
+          )}
+          {failedStep === "check" && (
+            <p>
+              <strong>This plan&apos;s coverage is not reviewed yet</strong>: the check step failed. The coverage table below comes from the tasks
+              only. Retry to add the review.
+            </p>
+          )}
+          {failedStep === "repair" && (
+            <p>
+              <strong>The repair did not finish.</strong> This is the first plan, with the problems the review found. Retry to repair it.
+            </p>
           )}
           {run.repaired && run.reasons && (
             <section>
@@ -202,7 +220,21 @@ export default function PlanRunner() {
               </ul>
             </section>
           )}
-          <PlanView brief={run.extracted!.brief} plan={run.plan!} issues={run.checked!.issues} review={run.checked!.review} />
+          <PlanView
+            brief={run.extracted!.brief}
+            plan={run.plan!}
+            issues={
+              run.checked?.issues ??
+              validatePlan(run.plan!, {
+                brief: run.extracted!.brief,
+                team: run.request.team,
+                startDate: run.request.startDate,
+                deadline: run.request.deadline,
+                capacity: computeCapacity(run.request),
+              })
+            }
+            review={run.checked?.review}
+          />
           <UsageFooter usage={usage} />
         </>
       ) : (

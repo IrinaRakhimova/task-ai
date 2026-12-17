@@ -29,6 +29,7 @@
     "maxOverrunPct": 10,
     "minQuoteValidityPct": 95,
     "minHoursPerMandatoryItem": 1,
-    "riskPattern": "\\b(not enough time|too little time|(won|can|doesn|don)['’]t fit|cannot fit|does not fit|will not fit|over capacity|exceeds? (the |our |team )?capacity|cut (the )?scope|reduce (the )?scope|descope)\\b"
+    "riskPattern": "\\b(not enough time|too little time|(won|can|doesn|don)['’]t fit|cannot fit|does not fit|will not fit|over capacity|exceeds? (the |our |team )?capacity|cut (the )?scope|reduce (the )?scope|descope)\\b",
+    "minDeferred": 1
   }
 }

@@ -150,12 +150,19 @@ export const DecisionSchema = z.object({
   reason: z.string().min(1),
 });
 
+// A checklist item the plan says can't be done before the deadline, and why.
+export const DeferredSchema = z.object({
+  checklistId: id("C"),
+  reason: z.string().min(1),
+});
+
 export const PlanSchema = z.object({
   techStack: z.array(TechStackItemSchema),
   milestones: z.array(MilestoneSchema),
   tasks: z.array(TaskSchema),
   risks: z.array(RiskSchema),
   decisions: z.array(DecisionSchema),
+  deferred: z.array(DeferredSchema),
 });
 
 export type Plan = z.infer<typeof PlanSchema>;

@@ -54,8 +54,25 @@ type StreamLike = {
   finalMessage(): Promise<Message>;
 };
 
+const SIMULATED_KINDS: PipelineErrorKind[] = ["refusal", "max_tokens", "invalid_output", "timeout"];
+
+// For manual testing of error paths: SIMULATE_LLM_FAILURE="plan:timeout" (a comma-separated
+// list of step:kind) makes that step fail at once, without calling the API.
+function simulatedFailure(step: Step): PipelineError | null {
+  for (const entry of (process.env.SIMULATE_LLM_FAILURE ?? "").split(",")) {
+    const [s, kind] = entry.trim().split(":");
+    if (s === step && SIMULATED_KINDS.includes(kind as PipelineErrorKind)) {
+      console.warn(`SIMULATE_LLM_FAILURE: failing ${step} with ${kind}`);
+      return new PipelineError(step, kind as PipelineErrorKind, `Simulated ${kind} failure (SIMULATE_LLM_FAILURE is set on the server).`);
+    }
+  }
+  return null;
+}
+
 export async function callStructured<T>(opts: Options<T>): Promise<{ data: T; usage: Usage; unresolved: string[] }> {
   const { step } = opts;
+  const simulated = simulatedFailure(step);
+  if (simulated) throw simulated;
   const cfg = MODELS[step];
   // Use the SDK helper only for the JSON schema; validate ourselves so a failure
   // gives us the raw text for the fix-retry instead of a thrown error.

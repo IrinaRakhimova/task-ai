@@ -75,10 +75,19 @@ export function validatePlan(plan: Plan, ctx: ValidateContext): Issue[] {
   if (cycleFound) error("dependency-cycle", "Some tasks depend on each other in a cycle");
 
   // Checklist coverage
+  // An item the plan defers (won't fit before the deadline) is reported, not an error.
+  const deferred = new Set((plan.deferred ?? []).map((d) => d.checklistId));
+  for (const d of plan.deferred ?? []) {
+    if (!checkById.has(d.checklistId)) error("unknown-checklist", `Deferred item ${d.checklistId} is not in the checklist`);
+  }
   for (const c of ctx.brief.checklist) {
     if (!c.actionable) continue;
     const covered = plan.tasks.some((t) => t.covers.checklistIds.includes(c.id));
     if (covered) continue;
+    if (deferred.has(c.id)) {
+      if (c.mandatory) warning("deferred-mandatory", `Mandatory checklist item ${c.id} won't fit before the deadline (deferred)`);
+      continue;
+    }
     if (c.mandatory) error("uncovered-mandatory", `Mandatory checklist item ${c.id} has no task`);
     else warning("uncovered-optional", `Optional checklist item ${c.id} has no task`);
   }
