@@ -1,0 +1,319 @@
+/* PlanView: title sheet with stats, milestone ruler, index cards per person,
+   definition lists, risks and issues. */
+
+/* Title sheet */
+
+.hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.heroText {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* Four stats separated by vertical hairlines, not boxed. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 0.15rem;
+  padding: 0 1.25rem;
+  border-left: 1px solid var(--rule);
+}
+
+.stat:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+.statValue {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.statLabel {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+/* Milestones: a ruler. Columns are sized by days (--cols, set inline) with a
+   minimum width; each column draws its own stretch of the ruler, with a tick
+   every --week (one week as a share of that column, set inline). */
+
+.timeline {
+  list-style: none;
+  padding: 0 1px 0.5rem 6px; /* room for the first diamond and the end tick */
+  display: grid;
+  grid-template-columns: var(--cols);
+  overflow-x: auto;
+}
+
+.milestone {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 1.6rem 1rem 0.2rem 0.75rem;
+  background:
+    /* the stem from the ruler down */
+    linear-gradient(var(--ink), var(--ink)) 0 0.75rem / 1.5px calc(100% - 0.75rem) no-repeat,
+    /* the ruler's line */
+    linear-gradient(var(--ink-soft), var(--ink-soft)) 0 0.75rem / 100% 1px no-repeat,
+    /* weekly ticks */
+    repeating-linear-gradient(to right, var(--ink-faint) 0 1px, transparent 1px var(--week)) 0 0.45rem / 100% 0.6rem no-repeat;
+}
+
+/* A diamond where the milestone starts. */
+.milestone::before {
+  content: "";
+  position: absolute;
+  top: calc(0.75rem - 4px);
+  left: -4px;
+  width: 9px;
+  height: 9px;
+  background: var(--accent);
+  transform: rotate(45deg);
+}
+
+/* The ruler ends with a tick at the last milestone's end. */
+.milestone:last-child::after {
+  content: "";
+  position: absolute;
+  top: 0.45rem;
+  right: 0;
+  width: 1px;
+  height: 0.6rem;
+  background: var(--ink-faint);
+}
+
+/* Dates may wrap after the arrow, never inside a date. */
+.dates {
+  white-space: normal;
+}
+
+.dates > span {
+  white-space: nowrap;
+}
+
+.milestoneTitle {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.goal {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+/* Tasks by person: one index card each. */
+
+.people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.person {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sheet);
+}
+
+/* An index card's header, with its red line underneath. */
+.personHead {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--pencil-red);
+}
+
+.personName {
+  flex: 1;
+  min-width: 0;
+}
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.tasks {
+  list-style: none;
+  padding: 0;
+}
+
+.task {
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--rule);
+  display: grid;
+  gap: 0.2rem;
+}
+
+.task:last-child {
+  border-bottom: none;
+}
+
+.taskHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.taskTitle {
+  font-weight: 600;
+  font-size: 0.93rem;
+}
+
+.taskMeta {
+  display: flex;
+  gap: 0.3rem;
+  flex-shrink: 0;
+}
+
+.taskDesc {
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+}
+
+/* Tech stack and decisions: definition lists. */
+
+.defs {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.def dt {
+  font-weight: 600;
+}
+
+.def dd {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+
+/* Rows: risks, deferred items, issues. */
+
+.list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+}
+
+.listItem {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.listItem:first-child {
+  padding-top: 0;
+}
+
+.listItem:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.listItemHead {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.listItemTitle {
+  font-weight: 600;
+  margin-right: 0.25rem;
+}
+
+.listItemBody {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+
+.subTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1rem;
+}
+
+.noticeHeading {
+  font-size: 1.2rem;
+  margin-bottom: 0.5rem;
+}
+
+.noIssues {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 720px) {
+  .hero {
+    flex-direction: column;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 1rem;
+  }
+
+  .stat:nth-child(3) {
+    padding-left: 0;
+    border-left: none;
+  }
+
+  /* The ruler turns into a vertical list. */
+  .timeline {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    overflow-x: visible;
+  }
+
+  .milestone {
+    padding-top: 0.2rem;
+    background: linear-gradient(var(--ink), var(--ink)) 0 0 / 1.5px 100% no-repeat;
+  }
+
+  .milestone::before {
+    top: 0.55rem;
+  }
+
+  .milestone:last-child::after {
+    display: none;
+  }
+}

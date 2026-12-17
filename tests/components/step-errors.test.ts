@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adviceFor } from "@/app/components/step-errors";
+import { adviceFor } from "@/app/components/PlanRunner/step-errors";
 
 describe("adviceFor", () => {
   it("has specific advice for every failure kind the routes send", () => {

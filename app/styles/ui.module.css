@@ -1,0 +1,477 @@
+/* Shared building blocks used by several components: sheets, labels, the
+   highlighter, buttons, fields, tags, notices, tables and marks. A style used by
+   one component belongs in that component's own .module.css instead. */
+
+/* Sheets: plain paper lying on the dot-grid page. */
+
+.sheet {
+  position: relative;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sheet);
+  padding: 1.5rem;
+}
+
+/* A sheet with a red-pencil margin line, like a notebook page. The first
+   .eyebrow inside sits in the margin, written upwards. */
+.margin {
+  composes: sheet;
+  padding-left: calc(var(--margin-line) + 1.25rem);
+}
+
+.margin::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--margin-line);
+  width: 1px;
+  background: var(--pencil-red);
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* Small uppercase label above a heading ("STEP 1 · THE BRIEF"). */
+.eyebrow {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  line-height: 1.4;
+}
+
+/* The label is taken out of the flow, so it can't stretch its sheet: a sheet
+   with a margin label is at least tall enough for a label of about 14
+   characters ("WORKING ON IT"). Keep margin labels that short. */
+.margin:has(> .eyebrow:first-child) {
+  min-height: 10.5rem;
+}
+
+.margin > .eyebrow:first-child {
+  position: absolute;
+  left: 0;
+  top: 1.5rem;
+  width: var(--margin-line);
+  display: flex;
+  align-items: center;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  text-align: end;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .margin {
+    padding-left: 1.25rem;
+  }
+
+  .margin::before {
+    display: none;
+  }
+
+  .margin:has(> .eyebrow:first-child) {
+    min-height: 0;
+  }
+
+  .margin > .eyebrow:first-child {
+    position: static;
+    width: auto;
+    writing-mode: horizontal-tb;
+    transform: none;
+    text-align: start;
+    margin-bottom: 0.35rem;
+  }
+
+  .sheet {
+    padding: 1.25rem;
+  }
+}
+
+.sectionTitle {
+  margin-bottom: 1rem;
+}
+
+/* Text */
+
+.muted {
+  color: var(--ink-soft);
+}
+
+.faint {
+  color: var(--ink-faint);
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.lead {
+  color: var(--ink-soft);
+  max-width: 60ch;
+}
+
+/* Ids and numbers (R1, C5, T12, hours, dates). */
+.id {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Like a page footer. */
+.usage {
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--ink-faint);
+  padding-top: 0.5rem;
+}
+
+/* The highlighter: a yellow band over the lower part of the text, slightly
+   slanted so it looks hand-drawn. One per section, never on body text. */
+.highlight {
+  background-image: linear-gradient(177deg, transparent 52%, var(--highlight) 52%, var(--highlight) 93%, transparent 96%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  padding: 0 0.16em 0 0.08em;
+  margin: 0 -0.04em;
+  border-radius: 0.1em 0.35em 0.15em 0.3em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* The same, drawn in left to right once when it appears. */
+.highlightDraw {
+  composes: highlight;
+  animation: draw-in 500ms cubic-bezier(0.3, 0.7, 0.4, 1) 200ms both;
+}
+
+@keyframes draw-in {
+  from {
+    background-size: 0% 100%;
+  }
+}
+
+/* Layout */
+
+/* A vertical stack of sheets. */
+.stack {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.twoCol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+@media (max-width: 720px) {
+  .twoCol {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fullWidth {
+  flex: 1 0 100%;
+}
+
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Buttons. Primary and secondary press down like a stamp. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  padding: 0.5rem 1rem;
+  font-weight: 550;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition:
+    transform 80ms ease-out,
+    box-shadow 80ms ease-out,
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.primary {
+  composes: button;
+  background: var(--accent);
+  border-color: var(--accent-ink);
+  color: #fff;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.secondary {
+  composes: button;
+  background: var(--sheet);
+  border-color: #cfc6b2;
+  color: var(--ink);
+  box-shadow: var(--shadow-sheet);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--accent-ink);
+}
+
+.secondary:hover:not(:disabled) {
+  border-color: var(--ink-faint);
+}
+
+.primary:hover:not(:disabled),
+.secondary:hover:not(:disabled) {
+  transform: translate(1px, 1px);
+}
+
+.primary:hover:not(:disabled) {
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.secondary:hover:not(:disabled) {
+  box-shadow: 1px 1px 0 var(--rule);
+}
+
+.primary:active:not(:disabled),
+.secondary:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+/* A quiet text button. */
+.ghost {
+  composes: button;
+  background: transparent;
+  color: var(--ink-soft);
+  padding: 0.4rem 0.6rem;
+}
+
+.ghost:hover:not(:disabled) {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* An outlined "add" button, like a dashed space left to fill in. */
+.dashed {
+  composes: button;
+  background: transparent;
+  border: 1px dashed #bfb59d;
+  color: var(--ink-soft);
+}
+
+.dashed:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.large {
+  padding: 0.7rem 1.4rem;
+  font-size: 1rem;
+}
+
+/* Fields */
+
+.field {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+}
+
+.label {
+  font-size: 0.85rem;
+  font-weight: 550;
+  color: var(--ink);
+}
+
+.hint {
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+
+.fieldError {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--pencil-red);
+  font-size: 0.83rem;
+}
+
+/* A field with an error message gets a red-pencil border. */
+.field:has(.fieldError) input,
+.field:has(.fieldError) textarea {
+  border-color: var(--pencil-red);
+}
+
+/* Tags: small outline labels. */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 0 0.4rem;
+  font-size: 0.74rem;
+  font-weight: 550;
+  line-height: 1.55;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  background: var(--sheet);
+}
+
+/* A tag holding an id or a number. */
+.tagMono {
+  composes: tag;
+  font-family: var(--mono);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.tagAccent {
+  composes: tag;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.tagLeaf {
+  composes: tag;
+  border-color: var(--leaf);
+  color: var(--leaf);
+}
+
+.tagAmber {
+  composes: tag;
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.tagRed {
+  composes: tag;
+  border-color: var(--pencil-red);
+  color: var(--pencil-red);
+}
+
+/* Notices: a sheet with a coloured left border and a mark. */
+
+.notice {
+  composes: sheet;
+  border-left-width: 3px;
+  padding: 1rem 1.25rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.noticeDanger {
+  composes: notice;
+  border-left-color: var(--pencil-red);
+}
+
+.noticeWarning {
+  composes: notice;
+  border-left-color: var(--amber);
+}
+
+.noticeInfo {
+  composes: notice;
+  border-left-color: var(--accent);
+}
+
+.noticeTitle {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  letter-spacing: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.noticeTitle > svg {
+  margin-top: 0.2em;
+}
+
+.noticeBody {
+  color: var(--ink-soft);
+}
+
+.noticeBody strong {
+  color: var(--ink);
+}
+
+.noticeList {
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+}
+
+/* Tables: ruled lines, no boxes. Scroll inside their sheet on small screens. */
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.table th {
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--ink-soft);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+
+/* Marks (see components/Mark). */
+
+.mark {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+}
+
+.markLeaf {
+  color: var(--leaf);
+}
+
+.markAmber {
+  color: var(--amber);
+}
+
+.markRed {
+  color: var(--pencil-red);
+}
+
+.markSoft {
+  color: var(--ink-soft);
+}

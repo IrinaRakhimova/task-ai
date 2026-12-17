@@ -21,6 +21,10 @@ describe("lib/llm import restriction", () => {
     expect(await lint("lib/plan/capacity.ts", rel)).toHaveLength(1);
     const rel2 = 'import { x } from "../../lib/llm/client";\nexport const y = x;\n';
     expect(await lint("app/components/Foo.tsx", rel2)).toHaveLength(1);
+    // Components live in a folder each, one level deeper.
+    const rel3 = 'import { x } from "../../../lib/llm/client";\nexport const y = x;\n';
+    expect(await lint("app/components/Foo/Foo.tsx", rel3)).toHaveLength(1);
+    expect(await lint("app/components/Foo/Foo.tsx")).toHaveLength(1);
   });
 
   it("allows imports from api routes, lib/llm and evals", async () => {

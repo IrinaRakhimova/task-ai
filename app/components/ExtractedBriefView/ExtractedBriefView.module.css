@@ -1,0 +1,23 @@
+/* ExtractedBriefView: what step 1 read from the brief, before the plan is ready. */
+
+.head {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* Checklist rows nothing can be built for. */
+.inactive td {
+  color: var(--ink-faint);
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.questions {
+  display: grid;
+  gap: 0.5rem;
+}

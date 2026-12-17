@@ -1,0 +1,60 @@
+/* BriefForm: one sheet holding the whole brief. */
+
+.form {
+  display: grid;
+  gap: 1.35rem;
+}
+
+.head {
+  display: grid;
+  gap: 0.25rem;
+}
+
+/* Textareas with faint ruled lines, one under each line of text. */
+.ruled {
+  line-height: 1.55;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0, transparent calc(1.55em - 1px), var(--rule) calc(1.55em - 1px), var(--rule) 1.55em)
+      content-box local,
+    var(--sheet);
+}
+
+.dates {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) auto minmax(0, 14rem);
+  /* Keep the columns together on the left: an auto column would otherwise
+     stretch and push the deadline to the far edge. */
+  justify-content: start;
+  gap: 0.75rem;
+  align-items: start;
+}
+
+/* Sits level with the inputs: below the label (its line height plus the
+   field gap), as tall as an input (text line, padding, border). */
+.arrow {
+  display: flex;
+  align-items: center;
+  margin-top: calc(0.85rem * 1.55 + 0.3rem);
+  height: calc(1.55em + 1rem + 2px);
+  color: var(--ink-faint);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+@media (max-width: 720px) {
+  .dates {
+    grid-template-columns: 1fr;
+  }
+
+  .arrow {
+    display: none;
+  }
+}

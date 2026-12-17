@@ -1,0 +1,76 @@
+/* TeamEditor: the team as lines in a register: name | skills | hours | remove. */
+
+.team {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+
+.legend {
+  font-size: 0.85rem;
+  font-weight: 550;
+  padding: 0;
+  margin-bottom: 0.35rem;
+}
+
+.member {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 7.5rem 2.25rem;
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.add {
+  padding-top: 0.85rem;
+}
+
+/* Column labels show once, on the first line, like a register's header.
+   Later lines keep their labels for screen readers. */
+.member + .member label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.remove {
+  margin-top: 1.55rem;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0.35rem 0.5rem;
+}
+
+.member + .member .remove {
+  margin-top: 0.05rem;
+}
+
+.remove:disabled {
+  opacity: 0.3;
+}
+
+@media (max-width: 720px) {
+  .member {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .member + .member label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .remove,
+  .member + .member .remove {
+    margin-top: 0;
+    justify-self: start;
+  }
+}

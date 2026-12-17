@@ -1,0 +1,188 @@
+/* Global styles, imported once in app/layout.tsx.
+   - Design tokens (colours, radii, shadows, fonts) as CSS variables.
+   - Defaults for plain elements (body, headings, inputs, buttons).
+   Shared classes live in ui.module.css; component styles in each component's
+   own Component.module.css, next to it.
+
+   The look: a well-kept paper planner. Paper, ink, a highlighter and a red pencil. */
+
+:root {
+  /* Paper */
+  --paper: #fbf8f1;
+  --sheet: #fffefb;
+  --rule: #e7e1d3;
+  --dot: #ddd5c3;
+
+  /* Ink */
+  --ink: #1f2433;
+  --ink-soft: #5c6170;
+  --ink-faint: #6e7180; /* darker than #8F92A0 so small text passes WCAG AA */
+
+  /* Pens */
+  --accent: #2f4aa8;
+  --accent-ink: #233a8a;
+  --highlight: #ffe580;
+  --pencil-red: #c2412d;
+  --leaf: #2f7d4f;
+  --amber: #9a5a0c; /* darker than #A86410 for AA on paper */
+
+  /* Faint washes of the pens, for flagged rows */
+  --wash-red: #fbebe5;
+  --wash-amber: #fbf1dc;
+  --wash-accent: #eef1fa;
+
+  --radius: 4px;
+  --shadow-sheet: 2px 2px 0 var(--rule);
+  --shadow-button: 2px 2px 0 var(--ink);
+  --margin-line: 2.25rem;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: var(--font-fraunces), "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--paper);
+  /* A faint dot grid, like a bullet-journal page. */
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 560;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+h1 {
+  font-size: 2.2rem;
+  letter-spacing: -0.025em;
+}
+
+h2 {
+  font-size: 1.4rem;
+}
+
+h3 {
+  font-size: 1.1rem;
+}
+
+p {
+  margin: 0;
+}
+
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+}
+
+ul {
+  padding-left: 1.2rem;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.15em;
+}
+
+/* Form controls: plain sheets with a hairline border. */
+input,
+textarea,
+select {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-bottom-color: #cfc6b2;
+  border-radius: var(--radius);
+  padding: 0.5rem 0.65rem;
+  transition: border-color 0.15s;
+}
+
+input:hover,
+textarea:hover {
+  border-color: #cfc6b2;
+}
+
+textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+input[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: var(--pencil-red);
+}
+
+input[type="number"],
+input[type="date"] {
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--highlight);
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,7 @@
+/* ExampleView: "Load example" styled like a paper tab sticking out of the planner. */
+
+.tab {
+  border-top: 3px solid var(--accent);
+  border-radius: 6px 6px var(--radius) var(--radius);
+  padding-top: 0.4rem;
+}

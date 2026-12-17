@@ -1,0 +1,59 @@
+.header {
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+
+.headerInner {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0.7rem 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.brandName {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 1.2rem;
+  letter-spacing: -0.015em;
+}
+
+.logo {
+  width: 26px;
+  height: 26px;
+}
+
+.main {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 2.5rem 24px 4rem;
+  display: grid;
+  gap: 1.5rem;
+}
+
+.intro {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+.introText {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.lead {
+  color: var(--ink-soft);
+  max-width: 60ch;
+}

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import ui from "@/app/styles/ui.module.css";
 
 export default function LogoutButton() {
   const router = useRouter();
@@ -21,15 +22,15 @@ export default function LogoutButton() {
   }
 
   return (
-    <>
-      <button type="button" onClick={logout}>
-        Log out
-      </button>
+    <div className={ui.inline}>
       {error && (
-        <p role="alert" style={{ color: "crimson" }}>
+        <p role="alert" className={ui.fieldError}>
           {error}
         </p>
       )}
-    </>
+      <button type="button" onClick={logout} className={ui.ghost}>
+        Log out
+      </button>
+    </div>
   );
 }

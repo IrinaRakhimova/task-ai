@@ -57,6 +57,17 @@ npm run build
 npm run eval    # eval suite: real API calls, see below
 ```
 
+## Styling
+
+Plain CSS Modules, no CSS framework.
+
+- `app/styles/globals.css`: design tokens (colours, radii, fonts as CSS variables) and defaults for plain elements. Imported once in `app/layout.tsx`. Change the look here, e.g. `--accent`.
+- `app/styles/ui.module.css`: shared classes used by several components (cards, buttons, fields, badges, notices, tables, layout helpers). Import it as `ui`.
+- `app/components/<Name>/`: one folder per component, holding `<Name>.tsx` and, if it has its own styles, `<Name>.module.css`. Helpers used only by that component sit in the same folder (e.g. `PlanRunner/step-errors.ts`). Import components by file, e.g. `@/app/components/PlanView/PlanView`; there are no `index.ts` files.
+- Pages follow the same rule: `app/page.module.css`, `app/login/page.module.css`.
+
+A class used by one component goes in that component's module; move it to `ui.module.css` once a second component needs it.
+
 ## Deploy to Vercel
 
 1. Push the repository to GitHub and import it in Vercel (Add New → Project). The defaults work for Next.js.

@@ -3,12 +3,14 @@
 import { useRef, useState } from "react";
 import { repairReasons } from "@/lib/plan/needs-repair";
 import { validateForRequest } from "@/lib/plan/validate";
+import ui from "@/app/styles/ui.module.css";
 import type { Issue } from "@/lib/plan/validate";
 import type { ExtractedBrief, Plan, PlanRequest, Review } from "@/lib/schemas";
-import BriefForm from "./BriefForm";
-import ExtractedBriefView, { type UsageSummary } from "./ExtractedBriefView";
-import PipelineProgress, { type StepName, type StepProgress } from "./PipelineProgress";
-import PlanView from "./PlanView";
+import BriefForm from "../BriefForm/BriefForm";
+import ExtractedBriefView, { type UsageSummary } from "../ExtractedBriefView/ExtractedBriefView";
+import PipelineProgress, { type StepName, type StepProgress } from "../PipelineProgress/PipelineProgress";
+import Mark from "../Mark/Mark";
+import PlanView from "../PlanView/PlanView";
 import { adviceFor } from "./step-errors";
 
 type ExtractResult = { brief: ExtractedBrief; warnings: string[]; usage: UsageSummary };
@@ -175,22 +177,27 @@ export default function PlanRunner() {
       <BriefForm onSubmit={start} busy={status.state === "running"} />
       {status.state === "running" && <PipelineProgress step={status.step} progress={progress} />}
       {status.state === "error" && error && (
-        <div role="alert" style={{ color: "crimson" }}>
-          <p>
-            Step &quot;{error.step}&quot; failed: {error.message}
+        <div role="alert" className={ui.noticeDanger}>
+          <p className={ui.noticeTitle}>
+            <Mark kind="cross" />
+            <span>
+              Step &quot;{error.step}&quot; failed: {error.message}
+            </span>
           </p>
-          <p>{adviceFor(error.kind)}</p>
-          <button type="button" onClick={retry}>
-            Retry
-          </button>
+          <p className={ui.noticeBody}>{adviceFor(error.kind)}</p>
+          <div>
+            <button type="button" onClick={retry} className={ui.primary}>
+              Retry
+            </button>
+          </div>
         </div>
       )}
       {showPlan ? (
         <>
           {run.extracted!.warnings.length > 0 && (
-            <section>
-              <h3>Warnings from reading the brief</h3>
-              <ul>
+            <section className={ui.noticeWarning}>
+              <h3 className={ui.noticeTitle}>Warnings from reading the brief</h3>
+              <ul className={ui.noticeList}>
                 {run.extracted!.warnings.map((w, i) => (
                   <li key={i}>{w}</li>
                 ))}
@@ -198,21 +205,21 @@ export default function PlanRunner() {
             </section>
           )}
           {failedStep === "check" && (
-            <p>
+            <p className={`${ui.noticeWarning} ${ui.noticeBody}`}>
               <strong>This plan&apos;s coverage is not reviewed yet</strong>: the check step failed. The coverage table below comes from the tasks
               only. Retry to add the review.
             </p>
           )}
           {failedStep === "repair" && (
-            <p>
+            <p className={`${ui.noticeWarning} ${ui.noticeBody}`}>
               <strong>The repair did not finish.</strong> This is the first plan, with the problems the review found. Retry to repair it.
             </p>
           )}
           {run.repaired && run.reasons && (
-            <section>
-              <h3>This plan was repaired once</h3>
-              <p>The first plan had these problems, which the repair was asked to fix:</p>
-              <ul>
+            <section className={ui.noticeInfo}>
+              <h3 className={ui.noticeTitle}>This plan was repaired once</h3>
+              <p className={ui.noticeBody}>The first plan had these problems, which the repair was asked to fix:</p>
+              <ul className={ui.noticeList}>
                 {run.reasons.map((reason, i) => (
                   <li key={i}>{reason}</li>
                 ))}
@@ -236,11 +243,9 @@ export default function PlanRunner() {
 
 function UsageFooter({ usage }: { usage: UsageSummary }) {
   return (
-    <footer>
-      <small>
-        Usage for this run: {usage.input_tokens} input tokens, {usage.output_tokens} output tokens, {usage.calls}{" "}
-        {usage.calls === 1 ? "call" : "calls"}
-      </small>
+    <footer className={ui.usage}>
+      Usage for this run: {usage.input_tokens} input tokens, {usage.output_tokens} output tokens, {usage.calls}{" "}
+      {usage.calls === 1 ? "call" : "calls"}
     </footer>
   );
 }

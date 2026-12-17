@@ -27,9 +27,11 @@ app/
   api/pipeline/extract/route.ts
   api/pipeline/plan/route.ts
   api/pipeline/check/route.ts     deterministic validate + LLM review
-  api/pipeline/repair/route.ts    one repair pass, then re-validate
-  components/                 BriefForm, TeamEditor, PipelineProgress,
-                              PlanView, CoverageTable, ExportButton
+  api/pipeline/repair/route.ts    one repair pass (the check step re-validates)
+  components/<Name>/          one folder per component: <Name>.tsx + <Name>.module.css
+                              (BriefForm, TeamEditor, Field, PlanRunner, PipelineProgress,
+                              PlanView, CoverageTable, ExtractedBriefView, ExportButton, ...)
+  styles/                     globals.css (tokens, element defaults), ui.module.css (shared classes)
 proxy.ts                      gate (Next.js 16 name for middleware): everything but /login, /api/login and /api/logout
 lib/
   schemas.ts                  all zod schemas, client-safe (inputs + every step output)

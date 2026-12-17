@@ -1,5 +1,7 @@
 "use client";
 
+import ui from "@/app/styles/ui.module.css";
+
 export default function ExportButton({ filename, markdown }: { filename: string; markdown: string }) {
   function download() {
     const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown" }));
@@ -14,7 +16,7 @@ export default function ExportButton({ filename, markdown }: { filename: string;
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <button type="button" onClick={download}>
+    <button type="button" onClick={download} className={ui.secondary}>
       Export Markdown
     </button>
   );
