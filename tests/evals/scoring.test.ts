@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeCapacity } from "@/lib/plan/capacity";
-import { costUsd, formatTable, scoreRun, type CaseRun } from "@/evals/scoring";
+import { costUsd, formatTable, scoreRun, withTimeout, type CaseRun } from "@/evals/scoring";
 import type { Usage } from "@/lib/llm/structured";
 import { brief, input, plan } from "../plan/fixtures";
 
@@ -134,3 +134,44 @@ describe("formatTable", () => {
     expect(widths.size).toBe(1);
   });
 });
+
+describe("review fixes", () => {
+  it("scores planned hours per mandatory item, and fails a case whose estimates collapse", () => {
+    const total = plan.tasks.reduce((h, t) => h + t.estimateHours, 0);
+    const s = scoreRun(run(), { minHoursPerMandatoryItem: 1000 });
+    expect(s.hoursPerMandatoryItem).toBeCloseTo(total / 4);
+    expect(s.failures.join(" ")).toMatch(/hours per mandatory item/);
+    expect(scoreRun(run(), { minHoursPerMandatoryItem: 0.5 }).failures).toEqual([]);
+    expect(scoreRun(run({ brief: { ...brief, checklist: [] }, review: { verdicts: [], missingRisks: [] } }), {}).hoursPerMandatoryItem).toBeNull();
+  });
+
+  it("fails a case that expects coverage when extract found no mandatory items", () => {
+    const optionalOnly = { ...brief, checklist: brief.checklist.map((c) => ({ ...c, mandatory: false })) };
+    const s = scoreRun(run({ brief: optionalOnly }), { minMandatoryCoveragePct: 100 });
+    expect(s.mandatoryCoveragePct).toBeNull();
+    expect(s.failures.join(" ")).toMatch(/no mandatory/i);
+  });
+
+  it("shows hours per item, and a case that crashed or timed out as an ERROR row", () => {
+    const table = formatTable([scoreRun(run(), {})], [{ name: "racetrack-short", reason: "timed out after 1450 s" }]);
+    const lines = table.split("\n");
+    expect(lines[0]).toMatch(/h\/item/);
+    const row = lines.find((l) => l.startsWith("racetrack-short"))!;
+    expect(row).toMatch(/ERROR/);
+    expect(table).toMatch(/racetrack-short: timed out after 1450 s/);
+    const widths = new Set(lines.filter((l) => /PASS|FAIL|ERROR|result/.test(l)).map((l) => l.indexOf("|")));
+    expect(widths.size).toBe(1);
+  });
+});
+
+describe("withTimeout", () => {
+  it("resolves with the work's result when it finishes in time", async () => {
+    await expect(withTimeout(Promise.resolve(7), 1_000, "x")).resolves.toBe(7);
+  });
+
+  it("rejects with a named timeout error when the work takes too long", async () => {
+    const slow = new Promise((r) => setTimeout(r, 1_000));
+    await expect(withTimeout(slow, 10, "racetrack")).rejects.toThrow(/racetrack.*timed out/);
+  });
+});
+

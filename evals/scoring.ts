@@ -48,6 +48,8 @@ export type Expect = {
   minQuoteValidityPct?: number;
   emptyChecklist?: boolean;
   riskPattern?: string; // case-insensitive regex; some plan risk or mitigation must match
+  // Catches estimates squeezed to fit a deadline: the full racetrack plan has about 1.6 h per item.
+  minHoursPerMandatoryItem?: number;
 };
 
 export type Score = {
@@ -59,6 +61,7 @@ export type Score = {
   errors: number;
   warnings: number;
   overrunPct: number; // worst person, 0 when everyone fits
+  hoursPerMandatoryItem: number | null; // all planned hours / mandatory actionable items
   repaired: boolean;
   maxStepSec: number; // longest single call: compare with the 280 s step budget
   totalSec: number;
@@ -95,6 +98,7 @@ export function scoreRun(run: CaseRun, expect: Expect): Score {
     errors: run.issues.filter((i) => i.severity === "error").length,
     warnings: run.issues.filter((i) => i.severity === "warning").length,
     overrunPct,
+    hoursPerMandatoryItem: mandatory.length ? plan.tasks.reduce((h, t) => h + t.estimateHours, 0) / mandatory.length : null,
     repaired: run.repaired,
     maxStepSec: Math.max(0, ...run.calls.map((c) => c.ms)) / 1000,
     totalSec: run.totalMs / 1000,
@@ -103,8 +107,14 @@ export function scoreRun(run: CaseRun, expect: Expect): Score {
   };
 
   const f = score.failures;
-  if (expect.minMandatoryCoveragePct !== undefined && (score.mandatoryCoveragePct ?? 100) < expect.minMandatoryCoveragePct)
-    f.push(`mandatory coverage ${fmtPct(score.mandatoryCoveragePct)} < ${expect.minMandatoryCoveragePct}%`);
+  if (expect.minMandatoryCoveragePct !== undefined) {
+    // No mandatory items at all means extract lost the checklist: that is a failure, not 100%.
+    if (score.mandatoryCoveragePct === null) f.push("no mandatory checklist items were extracted");
+    else if (score.mandatoryCoveragePct < expect.minMandatoryCoveragePct)
+      f.push(`mandatory coverage ${fmtPct(score.mandatoryCoveragePct)} < ${expect.minMandatoryCoveragePct}%`);
+  }
+  if (expect.minHoursPerMandatoryItem !== undefined && score.hoursPerMandatoryItem !== null && score.hoursPerMandatoryItem < expect.minHoursPerMandatoryItem)
+    f.push(`${score.hoursPerMandatoryItem.toFixed(2)} hours per mandatory item < ${expect.minHoursPerMandatoryItem}: estimates were squeezed to fit`);
   if (expect.maxErrors !== undefined && score.errors > expect.maxErrors) f.push(`${score.errors} validate errors > ${expect.maxErrors}`);
   if (expect.maxOverrunPct !== undefined && score.overrunPct > expect.maxOverrunPct)
     f.push(`capacity overrun ${score.overrunPct.toFixed(0)}% > ${expect.maxOverrunPct}%`);
@@ -120,8 +130,10 @@ export function scoreRun(run: CaseRun, expect: Expect): Score {
 
 const fmtPct = (v: number | null) => (v === null ? "n/a" : `${Math.round(v)}%`);
 
-export function formatTable(scores: Score[]): string {
-  const header = ["case", "items", "coverage", "review ok", "quotes", "errors", "warn", "overrun", "repaired", "max step", "time", "cost", "result"];
+export type Crashed = { name: string; reason: string };
+
+export function formatTable(scores: Score[], crashed: Crashed[] = []): string {
+  const header = ["case", "items", "coverage", "review ok", "quotes", "errors", "warn", "overrun", "h/item", "repaired", "max step", "time", "cost", "result"];
   const rows = scores.map((s) => [
     s.name,
     String(s.checklist),
@@ -131,15 +143,30 @@ export function formatTable(scores: Score[]): string {
     String(s.errors),
     String(s.warnings),
     `${Math.round(s.overrunPct)}%`,
+    s.hoursPerMandatoryItem === null ? "n/a" : s.hoursPerMandatoryItem.toFixed(1),
     s.repaired ? "yes" : "no",
     `${Math.round(s.maxStepSec)} s`,
     `${Math.round(s.totalSec)} s`,
     `$${s.costUsd.toFixed(2)}`,
     s.failures.length ? "FAIL" : "PASS",
   ]);
+  // A case with no score still gets a row, so it can't silently drop out of the table.
+  for (const c of crashed) rows.push([c.name, ...header.slice(1, -1).map(() => "—"), "ERROR"]);
+  rows.sort((a, b) => a[0].localeCompare(b[0]));
   const widths = header.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i].length)));
   const line = (cells: string[]) => cells.map((c, i) => c.padEnd(widths[i])).join(" | ");
   const out = [line(header), widths.map((w) => "-".repeat(w)).join("-|-"), ...rows.map(line)];
   for (const s of scores) for (const f of s.failures) out.push(`${s.name}: ${f}`);
+  for (const c of crashed) out.push(`${c.name}: ${c.reason}`);
   return out.join("\n");
+}
+
+// Rejects with a named error if `work` takes longer than `ms`. Used so a slow case
+// is recorded before the test runner's own timeout kills it without a trace.
+export function withTimeout<T>(work: Promise<T>, ms: number, name: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${name} timed out after ${Math.round(ms / 1000)} s`)), ms);
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }

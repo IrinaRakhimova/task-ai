@@ -19,6 +19,7 @@ const CaseFileSchema = z.object({
     minQuoteValidityPct: z.number().optional(),
     emptyChecklist: z.boolean().optional(),
     riskPattern: z.string().optional(),
+    minHoursPerMandatoryItem: z.number().optional(),
   }),
 });
 

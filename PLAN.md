@@ -182,9 +182,11 @@ Every milestone follows the same steps: write tests first, implement, run `npm t
   | solo | 0 | n/a | n/a | 100% | 0 | 0 | 0% | no | 47 s | 58 s | $0.13 |
 
   coverage = mandatory actionable items covered by tasks; review ok = of those, the share the review calls covered; overrun = worst person over their hours. Each step stays well under the 280 s budget.
+- **After the M7 code review:** the table also has h/item (planned hours per mandatory item; the full racetrack plan has about 1.6). racetrack-short now also needs at least 1 h per mandatory item and a real capacity risk (narrower pattern). The baseline run above squeezed 59 items into 36 hours, so it **would now FAIL**; that is expected until the M8 change below.
 
 ### M8 — Hardening and README
 - **Goal:** ready to share.
+- **Carried over from M7:** when the work can't fit before the deadline, the plan should say so instead of squeezing estimates. Today validate makes any uncovered mandatory item an error, which triggers a repair that pushes the plan to cover everything. Decide how a plan can mark items "won't fit" (a risk or warning, not an error), then make `racetrack-short` pass.
 - **Acceptance:** login rate limiting (per-IP throttle; needs shared storage and a new dependency, so ask first); input size limits; clear error messages for each failure kind; the plan view and export also work for a partial result (step 3 failed); per-run usage shown in a small footer; a README with setup, env vars, deploy steps and how to run evals.
 - **Test:** a manual run through each error path (bad password, oversized input, simulated LLM failure via an env flag); the full test suite.
 

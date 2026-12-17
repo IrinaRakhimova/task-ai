@@ -5,7 +5,14 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { loadCases } from "./cases";
 import { runCase } from "./pipeline";
-import { formatTable, scoreRun, type Score } from "./scoring";
+import { STEP_BUDGET_MS } from "@/lib/llm/client";
+import { formatTable, scoreRun, withTimeout, type Crashed, type Score } from "./scoring";
+
+// A case is at most 5 steps in a row (extract, plan, review, repair, review),
+// each with its own STEP_BUDGET_MS. Give it that plus a margin, and give the
+// test runner more still, so our own timeout fires first and is recorded.
+const CASE_LIMIT_MS = 5 * STEP_BUDGET_MS + 50_000;
+const TEST_TIMEOUT_MS = CASE_LIMIT_MS + 60_000;
 
 const enabled = process.env.RUN_EVAL_SUITE === "1";
 if (enabled && !process.env.ANTHROPIC_API_KEY) {
@@ -20,7 +27,7 @@ const cases = enabled ? loadCases(undefined, only) : [];
 
 describe.skipIf(!enabled)("eval suite", () => {
   const scores: Score[] = [];
-  const crashed: string[] = [];
+  const crashed: Crashed[] = [];
 
   // Written to a file, not only logged: the test reporter can hide console output.
   // evals/run.mjs prints it after the run.
@@ -28,7 +35,7 @@ describe.skipIf(!enabled)("eval suite", () => {
     scores.sort((a, b) => a.name.localeCompare(b.name));
     const dir = path.join(process.cwd(), "evals", "results");
     mkdirSync(dir, { recursive: true });
-    writeFileSync(path.join(dir, "latest.txt"), [formatTable(scores), ...crashed].join("\n") + "\n");
+    writeFileSync(path.join(dir, "latest.txt"), formatTable(scores, crashed) + "\n");
     writeFileSync(path.join(dir, "latest.json"), JSON.stringify({ at: new Date().toISOString(), scores, crashed }, null, 2));
   });
 
@@ -36,15 +43,18 @@ describe.skipIf(!enabled)("eval suite", () => {
   it.concurrent.each(cases.map((c) => [c.name, c] as const))(
     "%s",
     async (_name, c) => {
+      let run;
       try {
-        const score = scoreRun(await runCase(c.name, c.request), c.expect);
-        scores.push(score);
-        expect(score.failures).toEqual([]);
+        // Note: a timed-out case's API calls are not cancelled; they finish in the background.
+        run = await withTimeout(runCase(c.name, c.request), CASE_LIMIT_MS, c.name);
       } catch (e) {
-        if (!(e instanceof Error && e.name === "AssertionError")) crashed.push(`${c.name}: crashed: ${e instanceof Error ? e.message : e}`);
+        crashed.push({ name: c.name, reason: e instanceof Error ? e.message : String(e) });
         throw e;
       }
+      const score = scoreRun(run, c.expect);
+      scores.push(score);
+      expect(score.failures).toEqual([]);
     },
-    900_000,
+    TEST_TIMEOUT_MS,
   );
 });

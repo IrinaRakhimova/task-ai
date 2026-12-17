@@ -4,8 +4,22 @@
   "testing": "../racetrack/testing.txt",
   "input": {
     "team": [
-      { "name": "Ana", "skills": ["node", "frontend"], "hoursPerWeek": 10 },
-      { "name": "Ben", "skills": ["testing", "docs"], "hoursPerWeek": 8 }
+      {
+        "name": "Ana",
+        "skills": [
+          "node",
+          "frontend"
+        ],
+        "hoursPerWeek": 10
+      },
+      {
+        "name": "Ben",
+        "skills": [
+          "testing",
+          "docs"
+        ],
+        "hoursPerWeek": 8
+      }
     ],
     "startDate": "2027-01-11",
     "deadline": "2027-01-25",
@@ -14,6 +28,7 @@
   "expect": {
     "maxOverrunPct": 10,
     "minQuoteValidityPct": 95,
-    "riskPattern": "deadline|not enough time|time is short|too little time|scope|cut|capacity|won't fit|cannot fit|can't fit"
+    "minHoursPerMandatoryItem": 1,
+    "riskPattern": "\\b(not enough time|too little time|(won|can|doesn|don)['’]t fit|cannot fit|does not fit|will not fit|over capacity|exceeds? (the |our |team )?capacity|cut (the )?scope|reduce (the )?scope|descope)\\b"
   }
 }

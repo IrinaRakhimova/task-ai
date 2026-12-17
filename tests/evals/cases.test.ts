@@ -49,4 +49,19 @@ describe("loadCases", () => {
     writeFileSync(path.join(root, "bad", "case.json"), JSON.stringify({ description: "brief.txt", input: { ...input, team: [] }, expect: {} }));
     expect(() => loadCases(root)).toThrow(/bad/);
   });
+
+  it("the short case's risk pattern needs a real capacity risk, not any mention of time", () => {
+    const [short] = loadCases(undefined, ["racetrack-short"]);
+    const re = new RegExp(short.expect.riskPattern!, "i");
+    for (const yes of ["The work won’t fit in two weeks", "Not enough time for all mandatory items", "Planned work is over capacity", "Cut scope to the mandatory checks"])
+      expect(re.test(yes), yes).toBe(true);
+    for (const no of ["Team may not execute integration tests in time", "The deadline is close to exams", "Scope of the README is unclear"])
+      expect(re.test(no), no).toBe(false);
+    expect(short.expect.minHoursPerMandatoryItem).toBeGreaterThan(0);
+  });
+
+  it("the full racetrack case also guards against a lost checklist", () => {
+    const [racetrack] = loadCases(undefined, ["racetrack"]);
+    expect(racetrack.expect.minMandatoryCoveragePct).toBe(100);
+  });
 });
