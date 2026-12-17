@@ -29,10 +29,25 @@ const usage = { input_tokens: 7000, output_tokens: 3000, calls: 1 };
 const extractOk = () => json(200, { brief, warnings: ["Dropped one item"], usage });
 const planOk = () => ndjson({ type: "progress", phase: "thinking", attempt: 1 }, { type: "result", plan, usage: { input_tokens: 9000, output_tokens: 20000, calls: 1 } });
 
+const cleanReview = {
+  verdicts: ["C1", "C2", "C3", "C5"].map((checklistId) => ({ checklistId, verdict: "covered", note: "Task covers it" })),
+  missingRisks: ["No buffer for the review week"],
+};
+const checkOk = () => json(200, { issues: [], review: cleanReview, usage: { input_tokens: 1000, output_tokens: 500, calls: 1 } });
+const partialReview = {
+  ...cleanReview,
+  verdicts: cleanReview.verdicts.map((v) => (v.checklistId === "C5" ? { ...v, verdict: "partial", note: "No task sorts by lap time" } : v)),
+};
+const checkNeedsRepair = () => json(200, { issues: [], review: partialReview, usage: { input_tokens: 1000, output_tokens: 500, calls: 1 } });
+const repairedPlan = { ...plan, milestones: plan.milestones.map((m, i) => (i === 0 ? { ...m, title: "Race setup (repaired)" } : m)) };
+const repairOk = () => ndjson({ type: "progress", phase: "writing", chars: 10, attempt: 1 }, { type: "result", plan: repairedPlan, issues: [], usage: { input_tokens: 9000, output_tokens: 20000, calls: 1 } });
+
+type Handler = () => Response | Promise<Response>;
+type Step = "extract" | "plan" | "check" | "repair";
 // Answer by URL; each handler list is used in order.
-function routes(handlers: { extract?: (() => Response | Promise<Response>)[]; plan?: (() => Response | Promise<Response>)[] }) {
+function routes(handlers: Partial<Record<Step, Handler[]>>) {
   const fetchMock = vi.fn(async (url: string) => {
-    const key = url.endsWith("/extract") ? "extract" : "plan";
+    const key = url.split("/").pop() as Step;
     const next = handlers[key]?.shift();
     if (!next) throw new Error(`unexpected call to ${url}`);
     return next();
@@ -41,20 +56,21 @@ function routes(handlers: { extract?: (() => Response | Promise<Response>)[]; pl
   return fetchMock;
 }
 const calls = (fetchMock: ReturnType<typeof routes>, end: string) => fetchMock.mock.calls.filter(([url]) => url.endsWith(end));
+const bodyOf = (fetchMock: ReturnType<typeof routes>, end: string, n = 0) =>
+  JSON.parse((calls(fetchMock, end)[n] as unknown as [string, RequestInit])[1].body as string);
 
 describe("PlanRunner", () => {
   it("runs extract, then plan with the request and the extracted brief, and shows the plan", async () => {
-    const fetchMock = routes({ extract: [extractOk], plan: [planOk] });
+    const fetchMock = routes({ extract: [extractOk], plan: [planOk], check: [checkOk] });
     render(<PlanRunner />);
     submitValid();
     await screen.findByText(plan.milestones[0].title);
-    const [[, init]] = calls(fetchMock, "/plan") as unknown as [string, RequestInit][];
-    const sent = JSON.parse(init.body as string);
+    const sent = bodyOf(fetchMock, "/plan");
     expect(sent.request.team[0].name).toBe("Ana");
     expect(sent.brief).toEqual(brief);
     expect(screen.getByText("Dropped one item")).toBeTruthy();
-    // Usage for the whole run: extract + plan.
-    expect(screen.getByText(/16000 input/)).toBeTruthy();
+    // Usage for the whole run: extract + plan + check.
+    expect(screen.getByText(/17000 input/)).toBeTruthy();
   });
 
   it("shows the extracted brief and the current step while the plan is being written", async () => {
@@ -74,13 +90,14 @@ describe("PlanRunner", () => {
     expect(screen.getByText(brief.title)).toBeTruthy();
     release();
     // The stream ended without a result: that is an error, not a hang.
-    await screen.findByText(/ended before the plan arrived/);
+    await screen.findByText(/ended before the plan step finished/);
   });
 
   it("retries only the failed plan step, reusing the extracted brief", async () => {
     const fetchMock = routes({
       extract: [extractOk],
       plan: [() => ndjson({ type: "error", step: "plan", kind: "timeout", message: "The AI service took too long." }), planOk],
+      check: [checkOk],
     });
     render(<PlanRunner />);
     submitValid();
@@ -95,6 +112,7 @@ describe("PlanRunner", () => {
     const fetchMock = routes({
       extract: [() => json(502, { step: "extract", kind: "refusal", message: "The model declined this brief." }), extractOk],
       plan: [planOk],
+      check: [checkOk],
     });
     render(<PlanRunner />);
     submitValid();
@@ -121,7 +139,7 @@ describe("PlanRunner", () => {
 
   it("does not start a second paid run while one is running", async () => {
     let finish!: (r: Response) => void;
-    const fetchMock = routes({ extract: [() => new Promise<Response>((resolve) => (finish = resolve))], plan: [planOk] });
+    const fetchMock = routes({ extract: [() => new Promise<Response>((resolve) => (finish = resolve))], plan: [planOk], check: [checkOk] });
     render(<PlanRunner />);
     submitValid();
     const button = screen.getByRole("button", { name: "Generate plan" }) as HTMLButtonElement;
@@ -131,5 +149,69 @@ describe("PlanRunner", () => {
     finish(extractOk());
     await screen.findByText(plan.milestones[0].title);
     expect(button.disabled).toBe(false);
+  });
+
+  it("checks the plan and skips repair when nothing needs it, showing the verdicts", async () => {
+    const fetchMock = routes({ extract: [extractOk], plan: [planOk], check: [checkOk] });
+    render(<PlanRunner />);
+    submitValid();
+    await screen.findByText(plan.milestones[0].title);
+    expect(bodyOf(fetchMock, "/check")).toMatchObject({ plan, brief });
+    expect(calls(fetchMock, "/repair")).toHaveLength(0);
+    expect(screen.getAllByText(/covered: Task covers it/).length).toBeGreaterThan(0);
+    expect(screen.getByText("No buffer for the review week")).toBeTruthy();
+  });
+
+  it("repairs once when the review flags a mandatory item, then reviews the repaired plan", async () => {
+    const fetchMock = routes({ extract: [extractOk], plan: [planOk], check: [checkNeedsRepair, checkOk], repair: [repairOk] });
+    render(<PlanRunner />);
+    submitValid();
+    await screen.findByText("Race setup (repaired)");
+    const sent = bodyOf(fetchMock, "/repair");
+    expect(sent.plan).toEqual(plan);
+    expect(sent.reasons.join(" ")).toContain("No task sorts by lap time");
+    expect(bodyOf(fetchMock, "/check", 1).plan).toEqual(repairedPlan);
+    expect(screen.getByText(/repaired once/i)).toBeTruthy();
+  });
+
+  it("never repairs twice: problems left after the repair stay visible as warnings", async () => {
+    const fetchMock = routes({ extract: [extractOk], plan: [planOk], check: [checkNeedsRepair, checkNeedsRepair], repair: [repairOk] });
+    render(<PlanRunner />);
+    submitValid();
+    await screen.findByText("Race setup (repaired)");
+    expect(calls(fetchMock, "/repair")).toHaveLength(1);
+    expect(calls(fetchMock, "/check")).toHaveLength(2);
+    expect(screen.getAllByText(/partial: No task sorts by lap time/).length).toBeGreaterThan(0);
+  });
+
+  it("retries only a failed repair, then checks the repaired plan", async () => {
+    const fetchMock = routes({
+      extract: [extractOk],
+      plan: [planOk],
+      check: [checkNeedsRepair, checkOk],
+      repair: [() => ndjson({ type: "error", step: "repair", kind: "api", message: "The AI service returned an error (529)." }), repairOk],
+    });
+    render(<PlanRunner />);
+    submitValid();
+    await screen.findByText(/Step "repair" failed/);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText("Race setup (repaired)");
+    expect(calls(fetchMock, "/plan")).toHaveLength(1);
+    expect(calls(fetchMock, "/repair")).toHaveLength(2);
+  });
+
+  it("retries only a failed check", async () => {
+    const fetchMock = routes({
+      extract: [extractOk],
+      plan: [planOk],
+      check: [() => json(502, { step: "check", kind: "refusal", message: "The model declined." }), checkOk],
+    });
+    render(<PlanRunner />);
+    submitValid();
+    await screen.findByText(/Step "check" failed/);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText(plan.milestones[0].title);
+    expect(calls(fetchMock, "/plan")).toHaveLength(1);
+    expect(calls(fetchMock, "/check")).toHaveLength(2);
   });
 });

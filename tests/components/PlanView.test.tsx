@@ -49,4 +49,25 @@ describe("PlanView", () => {
     expect(click).toHaveBeenCalledTimes(1);
     click.mockRestore();
   });
+
+  it("shows the review verdict next to each coverage row, and the reviewer's extra risks", () => {
+    const review = {
+      verdicts: [
+        { checklistId: "C1", verdict: "covered" as const, note: "T2 deletes races" },
+        { checklistId: "C5", verdict: "partial" as const, note: "No sorting task" },
+      ],
+      missingRisks: ["Nobody owns the demo"],
+    };
+    render(<PlanView {...props()} review={review} />);
+    const rows = screen.getAllByRole("row").map((r) => r.textContent ?? "");
+    expect(rows[0]).toContain("Review");
+    expect(rows.find((r) => r.includes("C1"))).toContain("covered: T2 deletes races");
+    expect(rows.find((r) => r.includes("C5"))).toContain("partial: No sorting task");
+    expect(screen.getByText("Nobody owns the demo")).toBeTruthy();
+  });
+
+  it("has no review column before the plan is checked", () => {
+    render(<PlanView {...props()} />);
+    expect(screen.getAllByRole("row")[0].textContent).not.toContain("Review");
+  });
 });

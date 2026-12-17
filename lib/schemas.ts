@@ -164,6 +164,17 @@ export type Plan = z.infer<typeof PlanSchema>;
 export const PlanStepInputSchema = z.object({ request: PlanRequestSchema, brief: ExtractedBriefSchema });
 export type PlanStepInput = z.infer<typeof PlanStepInputSchema>;
 
+// The check and repair routes also get the plan to check or repair.
+export const CheckStepInputSchema = PlanStepInputSchema.extend({ plan: PlanSchema });
+export type CheckStepInput = z.infer<typeof CheckStepInputSchema>;
+
+export const MAX_REPAIR_REASONS = 200;
+// Repair runs only when needed, so it needs at least one reason.
+export const RepairStepInputSchema = CheckStepInputSchema.extend({
+  reasons: z.array(z.string().min(1).max(2_000)).min(1, "Repair needs at least one problem to fix").max(MAX_REPAIR_REASONS),
+});
+export type RepairStepInput = z.infer<typeof RepairStepInputSchema>;
+
 // ---- Review output --------------------------------------------------------
 
 export const ReviewSchema = z.object({

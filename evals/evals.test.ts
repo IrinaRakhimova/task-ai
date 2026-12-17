@@ -1,6 +1,8 @@
 // Live evals: real API calls, real cost. Skipped unless RUN_LIVE_EVALS=1.
 //   RUN_LIVE_EVALS=1 npm test -- evals                 (extract + plan, about $0.50)
-//   RUN_LIVE_EVALS=1 npm test -- evals -t "plan"       (fresh extract, then plan)
+//   RUN_LIVE_EVALS=1 npm test -- evals -t "racetrack plan"     (fresh extract, then plan)
+//   RUN_LIVE_EVALS=1 npm test -- evals -t "check and repair"   (full pipeline with check and repair, and the seeded broken plan)
+// -t matches test names as substrings: a bare "plan" or "check" also selects other tests.
 // Credentials: `ant auth login`, or ANTHROPIC_API_KEY in .env.local.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -8,9 +10,13 @@ import { describe, expect, it } from "vitest";
 import { getClient } from "@/lib/llm/client";
 import { runExtract } from "@/lib/llm/extract";
 import { runPlan } from "@/lib/llm/plan";
+import { runRepair } from "@/lib/llm/repair";
+import { runReview } from "@/lib/llm/review";
 import { computeCapacity } from "@/lib/plan/capacity";
+import { buildCoverage } from "@/lib/plan/coverage";
+import { repairReasons } from "@/lib/plan/needs-repair";
 import { validatePlan } from "@/lib/plan/validate";
-import { PlanRequestSchema } from "@/lib/schemas";
+import { ExtractedBriefSchema, PlanRequestSchema, PlanSchema, type ExtractedBrief, type Plan, type PlanRequest } from "@/lib/schemas";
 
 const live = process.env.RUN_LIVE_EVALS === "1";
 if (live && existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -95,6 +101,76 @@ describe.skipIf(!live)("live: racetrack plan", () => {
       const team = new Set(req.team.map((m) => m.name));
       for (const t of plan.tasks) expect(team.has(t.assignee), t.assignee).toBe(true);
       for (const p of capacity.perPerson) expect(hours.get(p.name) ?? 0, p.name).toBeLessThanOrEqual(p.totalHours * 1.1);
+    },
+    600_000,
+  );
+});
+
+// Step 3 and 4 as the browser runs them: check, repair at most once, re-check.
+async function checkAndRepair(req: PlanRequest, brief: ExtractedBrief, plan: Plan) {
+  const ctx = { brief, team: req.team, startDate: req.startDate, deadline: req.deadline, capacity: computeCapacity(req) };
+  const first = await runReview(brief, plan, { client: getClient() });
+  const reasons = repairReasons(validatePlan(plan, ctx), first.review, brief);
+  console.log(`check: ${reasons.length} reasons to repair`);
+  for (const r of reasons) console.log(`reason: ${r}`);
+  if (!reasons.length) return { plan, review: first.review, issues: validatePlan(plan, ctx), repaired: false };
+  const started = Date.now();
+  const repaired = await runRepair(req, brief, plan, reasons, { client: getClient() });
+  console.log(`repair: ${repaired.usage.input_tokens} in / ${repaired.usage.output_tokens} out tokens, ${repaired.usage.calls} calls, ${Date.now() - started} ms`);
+  const second = await runReview(brief, repaired.plan, { client: getClient() });
+  return { plan: repaired.plan, review: second.review, issues: validatePlan(repaired.plan, ctx), repaired: true };
+}
+
+function report(brief: ExtractedBrief, result: Awaited<ReturnType<typeof checkAndRepair>>) {
+  const coverage = buildCoverage(brief, result.plan);
+  const notCovered = result.review.verdicts.filter((v) => v.verdict !== "covered");
+  console.log(
+    `final: repaired=${result.repaired}, mandatory covered ${coverage.mandatoryCovered} of ${coverage.mandatoryTotal}, ` +
+      `${result.issues.filter((i) => i.severity === "error").length} errors, review not covered: ${notCovered.length}`,
+  );
+  for (const v of notCovered) console.log(`verdict: ${v.checklistId} ${v.verdict}: ${v.note}`);
+  for (const i of result.issues) console.log(`${i.severity}: ${i.message}`);
+  return coverage;
+}
+
+describe.skipIf(!live)("live: racetrack check and repair", () => {
+  const racetrack = () =>
+    PlanRequestSchema.parse({
+      ...JSON.parse(read("input.json")),
+      description: read("description.txt"),
+      testing: read("testing.txt"),
+    });
+
+  it(
+    "the final plan covers every mandatory actionable checklist item",
+    async () => {
+      const req = racetrack();
+      const { brief } = await runExtract(req, { client: getClient() });
+      const { plan } = await runPlan(req, brief, { client: getClient() });
+      const result = await checkAndRepair(req, brief, plan);
+      const coverage = report(brief, result);
+      expect(coverage.mandatoryCovered).toBe(coverage.mandatoryTotal);
+      expect(result.issues.filter((i) => i.severity === "error")).toEqual([]);
+      const reviewed = new Set(result.review.verdicts.map((v) => v.checklistId));
+      for (const c of brief.checklist.filter((c) => c.actionable)) expect(reviewed.has(c.id), c.id).toBe(true);
+    },
+    900_000,
+  );
+
+  it(
+    "repairs a seeded broken plan",
+    async () => {
+      const req = racetrack();
+      const brief = ExtractedBriefSchema.parse(JSON.parse(read("extracted.fixture.json")));
+      const broken = PlanSchema.parse(JSON.parse(read("plan.fixture.json")));
+      // Seed: drop the task covering C5 and hand a task to someone not on the team.
+      broken.tasks = broken.tasks.map((t) => ({ ...t, covers: { ...t.covers, checklistIds: t.covers.checklistIds.filter((id) => id !== "C5") } }));
+      broken.tasks[0].assignee = "Zoe";
+      const result = await checkAndRepair(req, brief, broken);
+      const coverage = report(brief, result);
+      expect(result.repaired).toBe(true);
+      expect(coverage.mandatoryCovered).toBe(coverage.mandatoryTotal);
+      expect(result.issues.filter((i) => i.severity === "error")).toEqual([]);
     },
     600_000,
   );

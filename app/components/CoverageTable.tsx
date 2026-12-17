@@ -1,6 +1,13 @@
 import type { CoverageRow } from "@/lib/plan/coverage";
+import type { Review } from "@/lib/schemas";
 
-export default function CoverageTable({ rows, mandatoryCovered, mandatoryTotal }: { rows: CoverageRow[]; mandatoryCovered: number; mandatoryTotal: number }) {
+type Props = { rows: CoverageRow[]; mandatoryCovered: number; mandatoryTotal: number; review?: Review };
+
+const VERDICT_COLOR = { covered: "inherit", partial: "#9a6700", missing: "crimson" } as const;
+
+// The "Covered by" column comes from the tasks; "Review" is the LLM's judgment of them.
+export default function CoverageTable({ rows, mandatoryCovered, mandatoryTotal, review }: Props) {
+  const verdicts = new Map(review?.verdicts.map((v) => [v.checklistId, v]));
   return (
     <section>
       <h2>Coverage</h2>
@@ -13,6 +20,7 @@ export default function CoverageTable({ rows, mandatoryCovered, mandatoryTotal }
             <th>Item</th>
             <th>Mandatory</th>
             <th>Covered by</th>
+            {review && <th>Review</th>}
           </tr>
         </thead>
         <tbody>
@@ -23,10 +31,20 @@ export default function CoverageTable({ rows, mandatoryCovered, mandatoryTotal }
               </td>
               <td>{r.item.mandatory ? "yes" : "no"}</td>
               <td>{r.taskIds.length ? r.taskIds.join(", ") : r.uncovered ? "not covered" : "—"}</td>
+              {review && <td>{verdictText(verdicts.get(r.item.id))}</td>}
             </tr>
           ))}
         </tbody>
       </table>
     </section>
+  );
+}
+
+function verdictText(v: Review["verdicts"][number] | undefined) {
+  if (!v) return "—";
+  return (
+    <span style={{ color: VERDICT_COLOR[v.verdict] }}>
+      {v.verdict}: {v.note}
+    </span>
   );
 }

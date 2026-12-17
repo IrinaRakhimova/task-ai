@@ -1,12 +1,13 @@
 // Turns any error from a pipeline step into the { step, kind, message } the UI shows.
 // Never passes raw error text to the browser.
 import Anthropic from "@anthropic-ai/sdk";
-import type { Step } from "./client";
 import { PipelineError } from "./structured";
 
-export type StepError = { step: Step; kind: string; message: string };
+// The pipeline steps as the browser sees them, one route each.
+export type RouteStep = "extract" | "plan" | "check" | "repair";
+export type StepError = { step: RouteStep; kind: string; message: string };
 
-export function toStepError(step: Step, e: unknown): { status: number; error: StepError } {
+export function toStepError(step: RouteStep, e: unknown): { status: number; error: StepError } {
   if (e instanceof PipelineError) return { status: 502, error: { step, kind: e.kind, message: e.message } };
   if (e instanceof Anthropic.APIError) {
     console.error(`${step}: Anthropic API error ${e.status}`);

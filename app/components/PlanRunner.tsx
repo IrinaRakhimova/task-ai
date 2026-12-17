@@ -1,18 +1,30 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { computeCapacity } from "@/lib/plan/capacity";
-import { validatePlan } from "@/lib/plan/validate";
-import type { ExtractedBrief, Plan, PlanRequest } from "@/lib/schemas";
+import { repairReasons } from "@/lib/plan/needs-repair";
+import type { Issue } from "@/lib/plan/validate";
+import type { ExtractedBrief, Plan, PlanRequest, Review } from "@/lib/schemas";
 import BriefForm from "./BriefForm";
 import ExtractedBriefView, { type UsageSummary } from "./ExtractedBriefView";
 import PipelineProgress, { type StepName, type StepProgress } from "./PipelineProgress";
 import PlanView from "./PlanView";
 
 type ExtractResult = { brief: ExtractedBrief; warnings: string[]; usage: UsageSummary };
-type PlanResult = { plan: Plan; usage: UsageSummary };
+type CheckResult = { issues: Issue[]; review: Review; usage: UsageSummary };
 type StepError = { step: string; kind: string; message: string };
-type Status = { state: "idle" } | { state: "running"; step: StepName } | { state: "error" } | { state: "done" };
+type Status = { state: "idle" } | { state: "running"; step: StepName } | { state: "error"; step: StepName } | { state: "done" };
+
+// Everything the pipeline has produced so far. Each step's output is kept,
+// so a failed step can be retried on its own.
+type Run = {
+  request: PlanRequest;
+  extracted?: ExtractResult;
+  plan?: Plan; // the current plan: repaired, if a repair ran
+  checked?: CheckResult; // the latest check of the current plan
+  reasons?: string[]; // what the repair was asked to fix
+  repaired: boolean;
+  usages: UsageSummary[];
+};
 
 const httpError = (step: StepName, status: number): StepError => ({ step, kind: "http", message: `Request failed (${status}).` });
 const networkError = (step: StepName): StepError => ({
@@ -21,69 +33,36 @@ const networkError = (step: StepName): StepError => ({
   message: "Network error. Check your connection and try again.",
 });
 
-// Runs the pipeline from the browser, one route per step (PLAN.md): extract,
-// then plan. Each step's output is kept, so a failed step is retried on its own.
-// M6 adds check and repair.
+// Runs the pipeline from the browser, one route per step (PLAN.md):
+// extract → plan → check → (repair → check), with at most one repair.
 export default function PlanRunner() {
-  const [request, setRequest] = useState<PlanRequest | null>(null);
+  const [run, setRun] = useState<Run | null>(null);
   const [status, setStatus] = useState<Status>({ state: "idle" });
   const [progress, setProgress] = useState<StepProgress | null>(null);
-  const [extracted, setExtracted] = useState<ExtractResult | null>(null);
-  const [planned, setPlanned] = useState<PlanResult | null>(null);
   const [error, setError] = useState<StepError | null>(null);
   // Each step is a paid LLM call: never run two at once. A ref, not state,
   // so a second submit in the same tick is also blocked.
   const running = useRef(false);
 
-  async function guarded(run: () => Promise<void>) {
-    if (running.current) return;
-    running.current = true;
-    try {
-      await run();
-    } finally {
-      running.current = false;
-    }
-  }
-
-  const fail = (e: StepError) => {
-    setError(e);
-    setStatus({ state: "error" });
-  };
-
-  async function extractStep(req: PlanRequest): Promise<ExtractResult | null> {
-    setStatus({ state: "running", step: "extract" });
-    setProgress(null);
-    try {
-      const res = await fetch("/api/pipeline/extract", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(req),
-      });
-      const body = await res.json().catch(() => null);
-      if (!res.ok || !body) {
-        fail(body?.message ? body : httpError("extract", res.status));
-        return null;
-      }
-      setExtracted(body);
-      return body;
-    } catch {
-      fail(networkError("extract"));
+  // Sends one step's request. Returns its result, or null after showing the error.
+  async function call<T>(step: StepName, body: unknown, streamed: boolean): Promise<T | null> {
+    const fail = (e: StepError) => {
+      setError(e);
+      setStatus({ state: "error", step });
       return null;
-    }
-  }
-
-  async function planStep(req: PlanRequest, ex: ExtractResult) {
-    setStatus({ state: "running", step: "plan" });
+    };
+    setStatus({ state: "running", step });
     setProgress(null);
     try {
-      const res = await fetch("/api/pipeline/plan", {
+      const res = await fetch(`/api/pipeline/${step}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ request: req, brief: ex.brief }),
+        body: JSON.stringify(body),
       });
-      if (!res.ok || !res.body) {
-        const body = await res.json().catch(() => null);
-        return fail(body?.message ? body : httpError("plan", res.status));
+      if (!res.ok || !streamed || !res.body) {
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data) return fail(data?.message ? data : httpError(step, res.status));
+        return data as T;
       }
       // Newline-delimited JSON: progress events, then one result or error.
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -97,49 +76,94 @@ export default function PlanRunner() {
           const event = JSON.parse(line);
           if (event.type === "progress") setProgress(event);
           if (event.type === "error") return fail(event);
-          if (event.type === "result") {
-            setPlanned({ plan: event.plan, usage: event.usage });
-            setStatus({ state: "done" });
-            return;
-          }
+          if (event.type === "result") return event as T;
         }
         if (done) break;
       }
-      fail({ step: "plan", kind: "network", message: "The connection ended before the plan arrived. Try again." });
+      return fail({ step, kind: "network", message: `The connection ended before the ${step} step finished. Try again.` });
     } catch {
-      fail(networkError("plan"));
+      return fail(networkError(step));
     }
   }
 
-  const start = (req: PlanRequest) =>
+  // Runs the pipeline from `from` to the end. Stops at the first failed step.
+  async function pipeline(r: Run, from: StepName) {
+    let step: StepName | null = from;
+    while (step) {
+      const brief: ExtractedBrief | undefined = r.extracted?.brief;
+      switch (step) {
+        case "extract": {
+          const ex = await call<ExtractResult>("extract", r.request, false);
+          if (!ex) return;
+          r = { ...r, extracted: ex, plan: undefined, checked: undefined, reasons: undefined, repaired: false, usages: [...r.usages, ex.usage] };
+          step = "plan";
+          break;
+        }
+        case "plan": {
+          const out = await call<{ plan: Plan; usage: UsageSummary }>("plan", { request: r.request, brief }, true);
+          if (!out) return;
+          r = { ...r, plan: out.plan, checked: undefined, reasons: undefined, repaired: false, usages: [...r.usages, out.usage] };
+          step = "check";
+          break;
+        }
+        case "check": {
+          const out = await call<CheckResult>("check", { request: r.request, brief, plan: r.plan }, false);
+          if (!out) return;
+          r = { ...r, checked: out, usages: [...r.usages, out.usage] };
+          // Repair at most once: after a repair, what is left stays visible as issues.
+          const reasons = r.repaired ? [] : repairReasons(out.issues, out.review, brief!);
+          if (reasons.length) r = { ...r, reasons };
+          step = reasons.length ? "repair" : null;
+          break;
+        }
+        case "repair": {
+          const out = await call<{ plan: Plan; usage: UsageSummary }>("repair", { request: r.request, brief, plan: r.plan, reasons: r.reasons }, true);
+          if (!out) return;
+          r = { ...r, plan: out.plan, checked: undefined, repaired: true, usages: [...r.usages, out.usage] };
+          step = "check"; // re-review the repaired plan, so the verdicts match it
+          break;
+        }
+      }
+      setRun(r);
+    }
+    setStatus({ state: "done" });
+  }
+
+  async function guarded(work: () => Promise<void>) {
+    if (running.current) return;
+    running.current = true;
+    try {
+      await work();
+    } finally {
+      running.current = false;
+    }
+  }
+
+  const start = (request: PlanRequest) =>
     guarded(async () => {
-      setRequest(req);
+      const fresh: Run = { request, repaired: false, usages: [] };
+      setRun(fresh);
       setError(null);
-      setExtracted(null);
-      setPlanned(null);
-      const ex = await extractStep(req);
-      if (ex) await planStep(req, ex);
+      await pipeline(fresh, "extract");
     });
 
   // Retry only the step that failed, reusing what earlier steps produced.
   const retry = () =>
     guarded(async () => {
-      if (!request) return;
+      if (!run || status.state !== "error") return;
       setError(null);
-      if (error?.step === "plan" && extracted) return planStep(request, extracted);
-      const ex = await extractStep(request);
-      if (ex) await planStep(request, ex);
+      await pipeline(run, status.step);
     });
 
-  const totalUsage = (...parts: (UsageSummary | undefined)[]): UsageSummary =>
-    parts.reduce<UsageSummary>(
-      (sum, u) => ({
-        input_tokens: sum.input_tokens + (u?.input_tokens ?? 0),
-        output_tokens: sum.output_tokens + (u?.output_tokens ?? 0),
-        calls: sum.calls + (u?.calls ?? 0),
-      }),
-      { input_tokens: 0, output_tokens: 0, calls: 0 },
-    );
+  const usage = (run?.usages ?? []).reduce<UsageSummary>(
+    (sum, u) => ({
+      input_tokens: sum.input_tokens + u.input_tokens,
+      output_tokens: sum.output_tokens + u.output_tokens,
+      calls: sum.calls + u.calls,
+    }),
+    { input_tokens: 0, output_tokens: 0, calls: 0 },
+  );
+  const done = status.state === "done" && run?.extracted && run.plan && run.checked;
 
   return (
     <>
@@ -155,33 +179,34 @@ export default function PlanRunner() {
           </button>
         </div>
       )}
-      {status.state === "done" && request && extracted && planned ? (
+      {done ? (
         <>
-          {extracted.warnings.length > 0 && (
+          {run.extracted!.warnings.length > 0 && (
             <section>
               <h3>Warnings from reading the brief</h3>
               <ul>
-                {extracted.warnings.map((w, i) => (
+                {run.extracted!.warnings.map((w, i) => (
                   <li key={i}>{w}</li>
                 ))}
               </ul>
             </section>
           )}
-          <PlanView
-            brief={extracted.brief}
-            plan={planned.plan}
-            issues={validatePlan(planned.plan, {
-              brief: extracted.brief,
-              team: request.team,
-              startDate: request.startDate,
-              deadline: request.deadline,
-              capacity: computeCapacity(request),
-            })}
-          />
-          <UsageFooter usage={totalUsage(extracted.usage, planned.usage)} />
+          {run.repaired && run.reasons && (
+            <section>
+              <h3>This plan was repaired once</h3>
+              <p>The first plan had these problems, which the repair was asked to fix:</p>
+              <ul>
+                {run.reasons.map((reason, i) => (
+                  <li key={i}>{reason}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <PlanView brief={run.extracted!.brief} plan={run.plan!} issues={run.checked!.issues} review={run.checked!.review} />
+          <UsageFooter usage={usage} />
         </>
       ) : (
-        extracted && <ExtractedBriefView {...extracted} />
+        run?.extracted && <ExtractedBriefView {...run.extracted} />
       )}
     </>
   );

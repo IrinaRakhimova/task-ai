@@ -108,7 +108,7 @@ missingRisks: [string]
 **Why Haiku:** each verdict is a narrow yes/no judgment on short text. If the eval shows weak judgments, switch it to Sonnet 5.5.
 
 ### Step 4 — Repair (`claude-opus-5-5`, only if needed)
-Repair runs if 3a has errors or 3b marks a mandatory item `missing` or `partial`. It sends one call with the plan plus the issue list and gets back a full `Plan`. Then it re-runs **3a only** and does not loop. Anything still open goes to the UI as visible warnings and never blocks the result.
+Repair runs if 3a has errors or 3b marks a mandatory item `missing` or `partial`. It sends one call with the plan plus the issue list and gets back a full `Plan`. Then it re-runs 3a and the 3b review once, so the verdicts shown match the repaired plan (decided with the user at M6; the review costs < $0.01), and it never repairs a second time. Anything still open goes to the UI as visible warnings and never blocks the result.
 
 ### Retries and validation (in `structured.ts`)
 | Failure | Handling |

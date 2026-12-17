@@ -1,13 +1,13 @@
 import { buildCoverage } from "@/lib/plan/coverage";
 import { planToMarkdown } from "@/lib/plan/markdown";
 import type { Issue } from "@/lib/plan/validate";
-import type { ExtractedBrief, Plan } from "@/lib/schemas";
+import type { ExtractedBrief, Plan, Review } from "@/lib/schemas";
 import CoverageTable from "./CoverageTable";
 import ExportButton from "./ExportButton";
 
-type Props = { brief: ExtractedBrief; plan: Plan; issues: Issue[] };
+type Props = { brief: ExtractedBrief; plan: Plan; issues: Issue[]; review?: Review };
 
-export default function PlanView({ brief, plan, issues }: Props) {
+export default function PlanView({ brief, plan, issues, review }: Props) {
   const coverage = buildCoverage(brief, plan);
   const markdown = planToMarkdown(brief, plan, issues);
   const filename = `${brief.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "plan"}.md`;
@@ -68,6 +68,16 @@ export default function PlanView({ brief, plan, issues }: Props) {
             </li>
           ))}
         </ul>
+        {review && review.missingRisks.length > 0 && (
+          <>
+            <h3>Risks the reviewer added</h3>
+            <ul>
+              {review.missingRisks.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
 
       <section>
@@ -81,7 +91,7 @@ export default function PlanView({ brief, plan, issues }: Props) {
         </ul>
       </section>
 
-      <CoverageTable rows={coverage.rows} mandatoryCovered={coverage.mandatoryCovered} mandatoryTotal={coverage.mandatoryTotal} />
+      <CoverageTable rows={coverage.rows} mandatoryCovered={coverage.mandatoryCovered} mandatoryTotal={coverage.mandatoryTotal} review={review} />
 
       <section>
         <h2>Issues</h2>
