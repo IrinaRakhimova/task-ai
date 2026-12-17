@@ -1,0 +1,24 @@
+{
+  "techStack": [
+    { "name": "Node.js", "purpose": "Server", "reason": "Required by the brief", "requiredBy": ["R2"] },
+    { "name": "Socket.IO", "purpose": "Real-time messages between interfaces", "reason": "Required by the brief", "requiredBy": ["R3"] }
+  ],
+  "milestones": [
+    { "id": "M1", "title": "Race setup", "goal": "Receptionist can manage drivers and sessions", "start": "2027-01-11", "end": "2027-01-25", "deliverables": ["Front Desk screens"] },
+    { "id": "M2", "title": "Race control and timing", "goal": "Races run end to end", "start": "2027-01-26", "end": "2027-02-15", "deliverables": ["Race Control", "Leader Board"] },
+    { "id": "M3", "title": "Docs and testing", "goal": "README complete and checklist passed", "start": "2027-02-16", "end": "2027-03-01", "deliverables": ["README.md"] }
+  ],
+  "tasks": [
+    { "id": "T1", "title": "Driver and session management", "description": "Add, edit and remove drivers; block duplicate names per session", "milestoneId": "M1", "assignee": "Ana", "estimateHours": 20, "dependsOn": [], "covers": { "requirementIds": ["R1"], "checklistIds": ["C2"] } },
+    { "id": "T2", "title": "Delete upcoming races", "description": "Receptionist can list and delete upcoming races", "milestoneId": "M1", "assignee": "Ana", "estimateHours": 6, "dependsOn": [], "covers": { "requirementIds": [], "checklistIds": ["C1"] } },
+    { "id": "T3", "title": "Node.js server with Socket.IO and npm start", "description": "Server, real-time channel and npm start script", "milestoneId": "M2", "assignee": "Ana", "estimateHours": 16, "dependsOn": ["T1"], "covers": { "requirementIds": ["R2", "R3"], "checklistIds": ["C3"] } },
+    { "id": "T4", "title": "Leader Board ordering", "description": "Sort cars by fastest lap time", "milestoneId": "M2", "assignee": "Ben", "estimateHours": 10, "dependsOn": ["T3"], "covers": { "requirementIds": [], "checklistIds": ["C5"] } },
+    { "id": "T5", "title": "README and user guide", "description": "Explain how the system works, with setup and a user guide", "milestoneId": "M3", "assignee": "Ben", "estimateHours": 8, "dependsOn": ["T3"], "covers": { "requirementIds": ["R4"], "checklistIds": [] } }
+  ],
+  "risks": [
+    { "risk": "Real-time work takes longer than planned", "likelihood": "med", "impact": "high", "mitigation": "Build a test message channel in the first week of M2" }
+  ],
+  "decisions": [
+    { "question": "Whether a race session with no drivers can be started", "decision": "Allow it, with a warning on Race Control", "reason": "Does not block the Safety Official, and it is easy to explain at review" }
+  ]
+}

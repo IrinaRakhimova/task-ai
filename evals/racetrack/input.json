@@ -1,0 +1,9 @@
+{
+  "team": [
+    { "name": "Ana", "skills": ["node", "frontend"], "hoursPerWeek": 10 },
+    { "name": "Ben", "skills": ["testing", "docs"], "hoursPerWeek": 8 }
+  ],
+  "startDate": "2027-01-11",
+  "deadline": "2027-03-01",
+  "notes": "Team meets on Tuesdays and Thursdays."
+}

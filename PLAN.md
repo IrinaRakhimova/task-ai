@@ -7,7 +7,7 @@ Decisions made with the user:
 - **Vercel Hobby.** Each pipeline step is its own API route, and the browser calls them in order. No single request does the whole pipeline.
 - **Hybrid check.** Code checks the hard rules and an LLM judges whether each task really covers its checklist item. Then there is at most one repair pass.
 - **Balanced models.** Haiku 5.5 runs extract and review. Opus 5.5 runs plan and repair.
-- **Approved dependencies:** `next`, `react`, `react-dom`, `@anthropic-ai/sdk`, `zod`, `vitest`, `@testing-library/react`, plus the TypeScript/lint tooling `typescript`, `@types/node`, `@types/react`, `@types/react-dom`, `eslint`, `eslint-config-next` (approved at M0). Anything else gets raised at the milestone that needs it.
+- **Approved dependencies:** `next`, `react`, `react-dom`, `@anthropic-ai/sdk`, `zod`, `vitest`, `@testing-library/react`, plus the TypeScript/lint tooling `typescript`, `@types/node`, `@types/react`, `@types/react-dom`, `eslint`, `eslint-config-next` (approved at M0), `jsdom` and `@testing-library/dom` (approved at M2, dev-only, for the form test). Anything else gets raised at the milestone that needs it.
 
 What the racetrack example teaches us (`evals/racetrack/`):
 - The description is about 18 KB and the checklist about 7.5 KB, roughly 7K tokens together. One call can take the whole brief, so no chunking is needed.
@@ -32,6 +32,7 @@ app/
                               PlanView, CoverageTable, ExportButton
 proxy.ts                      gate (Next.js 16 name for middleware): everything but /login, /api/login and /api/logout
 lib/
+  schemas.ts                  all zod schemas, client-safe (inputs + every step output)
   auth.ts                     HMAC cookie sign/verify (Web Crypto, no deps)
   plan/                       pure, no LLM, safe for client import
     capacity.ts               weeks in window × hours/week → hours budget per person
@@ -40,7 +41,6 @@ lib/
     markdown.ts               Plan → Markdown string
   llm/                        server only
     client.ts                 Anthropic client + MODELS config (one place to change models)
-    schemas.ts                all zod schemas (inputs + every step output)
     structured.ts             callStructured(): stream → parse → zod → fix-retry
     prompts/{extract,plan,review,repair}.ts
     extract.ts plan.ts review.ts repair.ts
@@ -143,6 +143,7 @@ Every milestone follows the same steps: write tests first, implement, run `npm t
 - **Goal:** every data shape is defined, and the form produces a valid `PlanRequest`.
 - **Acceptance:** `schemas.ts` holds PlanRequest, ExtractedBrief, Plan and Review. The form has the two text fields, a 1–4 person team editor, dates and notes, and shows inline zod errors. `evals/racetrack/input.json` (a sample team plus dates) is added, along with hand-written fixture outputs (`extracted.fixture.json`, `plan.fixture.json`) that parse.
 - **Test:** schema tests (valid and invalid cases: 5 members, deadline before start, duplicate names) and a component test for the form.
+- **Status:** code and tests done locally (schemas in `lib/schemas.ts`, racetrack fixtures in `evals/racetrack/`, form in `app/components/BriefForm.tsx`). Reviewed and committed. `@testing-library/dom` (required peer of `@testing-library/react`) is approved.
 
 ### M3 — Deterministic core and plan view (still no LLM)
 - **Goal:** the whole output UI works on a fixture, and the app shows something useful once deployed.

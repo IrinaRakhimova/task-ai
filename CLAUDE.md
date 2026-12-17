@@ -8,11 +8,11 @@ using a 3-step LLM pipeline. Spec: SPEC.md. Roadmap and status: PLAN.md.
 
 ## Structure
 - app/        — UI and API routes
-- lib/llm/    — pipeline steps (extract, plan, check), prompts, zod schemas
+- lib/llm/    — pipeline steps (extract, plan, check), prompts (zod schemas live in lib/schemas.ts)
 - evals/      — sample briefs + expected checks
 
 ## Rules
-- All LLM output is validated with zod schemas in lib/llm/schemas.ts
+- All LLM output is validated with zod schemas in lib/schemas.ts
 - API key only in server code; never import lib/llm from client components
 - Write tests before implementation; run tests + lint before saying a task is done
 - Small commits, one per finished step

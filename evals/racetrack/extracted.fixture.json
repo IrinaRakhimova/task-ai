@@ -1,0 +1,22 @@
+{
+  "title": "Racetrack info-screens",
+  "summary": "Real-time race control and information screens for Beachside Racetrack, built with Node.js and Socket.IO.",
+  "requirements": [
+    { "id": "R1", "text": "Receptionist can add, edit and remove race drivers", "quote": "Add/Remove/Edit race drivers.", "kind": "functional", "mandatory": true },
+    { "id": "R2", "text": "Server is written in Node.js", "quote": "Your server must be developed in Node.JS.", "kind": "technical", "mandatory": true },
+    { "id": "R3", "text": "Real-time communication uses Socket.IO", "quote": "You must use Socket.IO to power the real-time functionality.", "kind": "technical", "mandatory": true },
+    { "id": "R4", "text": "README describes how the system works", "quote": "You must provide a README.md file at the root of your project, which describes how the system works.", "kind": "docs", "mandatory": true }
+  ],
+  "checklist": [
+    { "id": "C1", "text": "Receptionist can delete an upcoming race", "quote": "The receptionist can delete an upcoming race.", "section": "Functional", "mandatory": true, "actionable": true },
+    { "id": "C2", "text": "Two drivers with the same name cannot be in one race session", "quote": "It is not possible to have two drivers with the same name in the same race session.", "section": "Functional", "mandatory": true, "actionable": true },
+    { "id": "C3", "text": "Server starts with npm start", "quote": "The server can be started with npm start.", "section": "Functional", "mandatory": true, "actionable": true },
+    { "id": "C4", "text": "Reviewer clones the repository and runs the code", "quote": "Clone the repository, then build and run the submitted code.", "section": "How to do testing", "mandatory": false, "actionable": false },
+    { "id": "C5", "text": "Leaderboard is ordered by fastest lap times", "quote": "The leaderboard is ordered by fastest lap times.", "section": "Functional", "mandatory": true, "actionable": true }
+  ],
+  "constraints": [
+    { "id": "K1", "text": "Server must be started with npm start", "quote": "Your server must be run with npm start." },
+    { "id": "K2", "text": "Access keys must be set as environment variables before the server starts", "quote": "The access keys must be set as environment variables before the server is started." }
+  ],
+  "openQuestions": ["Whether a race session with no drivers can be started"]
+}
