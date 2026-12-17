@@ -1,0 +1,177 @@
+# TaskPlanner — PLAN
+
+## Context
+School briefs come in two parts: a description and a separate testing/audit checklist. Students in teams of 1–4 need one plan that covers both, splits the work across the team and fits the deadline (SPEC.md). The app takes both texts plus team details and runs a 3-step LLM pipeline: **extract → plan → check**. It returns a structured plan with milestones, tasks per person, tech stack, risks and a coverage table, which can be exported as Markdown. It has no accounts and no database. It runs on Vercel Hobby, and a password gate protects the API credits.
+
+Decisions made with the user:
+- **Vercel Hobby.** Each pipeline step is its own API route, and the browser calls them in order. No single request does the whole pipeline.
+- **Hybrid check.** Code checks the hard rules and an LLM judges whether each task really covers its checklist item. Then there is at most one repair pass.
+- **Balanced models.** Haiku 5.5 runs extract and review. Opus 5.5 runs plan and repair.
+- **Approved dependencies:** `next`, `react`, `@anthropic-ai/sdk`, `zod`, `vitest`, `@testing-library/react`. Anything else gets raised at the milestone that needs it.
+
+What the racetrack example teaches us (`evals/racetrack/`):
+- The description is about 18 KB and the checklist about 7.5 KB, roughly 7K tokens together. One call can take the whole brief, so no chunking is needed.
+- The checklist mixes real requirements (about 55) with reviewer instructions, such as "Clone the repository…" and "Click accept if you understand". Extract must flag those as not actionable.
+- The checklist has sections: Functional (all mandatory), Quality (scored; 2 marked MANDATORY) and bonus items. Coverage must keep mandatory and optional items apart.
+- The brief has open design questions ("make a reasonable design decision… document it"). The plan should list them along with the decision it proposes.
+- Some requirements are process, not features: an AI log in the same commits as the code, and README sections. These must become tasks too.
+
+## 1. Folder structure
+
+```
+app/
+  page.tsx                    form → progress → plan view (client)
+  login/page.tsx              password prompt
+  api/login/route.ts          checks APP_PASSWORD, sets signed cookie
+  api/pipeline/extract/route.ts
+  api/pipeline/plan/route.ts
+  api/pipeline/check/route.ts     deterministic validate + LLM review
+  api/pipeline/repair/route.ts    one repair pass, then re-validate
+  components/                 BriefForm, TeamEditor, PipelineProgress,
+                              PlanView, CoverageTable, ExportButton
+middleware.ts                 gate: everything but /login and /api/login
+lib/
+  auth.ts                     HMAC cookie sign/verify (Web Crypto, no deps)
+  plan/                       pure, no LLM, safe for client import
+    capacity.ts               weeks in window × hours/week → hours budget per person
+    validate.ts               deterministic plan checks → Issue[]
+    coverage.ts               builds coverage table from tasks[].covers
+    markdown.ts               Plan → Markdown string
+  llm/                        server only
+    client.ts                 Anthropic client + MODELS config (one place to change models)
+    schemas.ts                all zod schemas (inputs + every step output)
+    structured.ts             callStructured(): stream → parse → zod → fix-retry
+    prompts/{extract,plan,review,repair}.ts
+    extract.ts plan.ts review.ts repair.ts
+evals/
+  racetrack/{description.txt,testing.txt,input.json,expected.json}
+  <more cases>/
+  scoring.ts                  deterministic scorers shared with tests
+  evals.test.ts               live run, skipped unless RUN_LIVE_EVALS=1
+```
+
+Enforcing "never import lib/llm from client components": an ESLint `no-restricted-imports` rule bans `@/lib/llm*` everywhere except `app/api/**`, `lib/llm/**` and `evals/**`. This needs no new dependency, and `npm run lint` catches a violation.
+
+State between steps: there is no database, so the browser keeps each step's output and sends it to the next route. Every route **re-parses its input with zod**, so client data is never trusted.
+
+## 2. The LLM pipeline
+
+All four calls go through `callStructured(step, schema, prompt)`. It uses `client.messages.stream()` with `output_config.format: zodOutputFormat(schema)` and `finalMessage()`, sets adaptive thinking and an explicit `effort` per step, and records `usage` in the response so cost is visible.
+
+### Inputs (`PlanRequest`)
+```
+description: string (1..60k chars)   testing?: string (..30k)
+team: [{ name, skills: string[], hoursPerWeek: 1..60 }] (1..4, unique names)
+startDate, deadline: ISO date (deadline > startDate)   notes?: string
+```
+Before any LLM call, code computes `capacity = { weeks, perPerson: [{name, totalHours}] }` and passes it to the plan step. The model is never asked to do the arithmetic.
+
+### Step 1 — Extract (`claude-haiku-5-5`, effort `low`)
+Input: description, testing and notes as plain text.
+Output `ExtractedBrief`:
+```
+title, summary
+requirements:   [{ text, quote, kind: functional|technical|deliverable|docs|process|bonus, mandatory }]
+checklist:      [{ text, quote, section, mandatory, actionable }]
+constraints:    [{ text, quote }]        e.g. "must use Socket.IO", "npm run dev → 1-min timer"
+openQuestions:  [string]                 design decisions the brief leaves open
+```
+- **IDs are assigned by code** after parsing (R1…, C1…, K1…), never by the model. That keeps them stable and unique.
+- `quote` must be verbatim from the source. Code checks it with a whitespace-normalised substring search and rejects made-up items.
+- **Why Haiku:** this is reading and sorting a ~7K-token text, the work a small model is good at, and it costs a fraction of a cent. If the eval shows it misses items, change one line in `MODELS` to Sonnet 5.5.
+
+### Step 2 — Plan (`claude-opus-5-5`, effort `high`, streaming, max_tokens ~32k)
+Input: ExtractedBrief (with IDs), team, dates, capacity and notes.
+Output `Plan`:
+```
+techStack:   [{ name, purpose, reason, requiredBy: string[] /*R/K ids*/ }]
+milestones:  [{ id, title, goal, start, end, deliverables: string[] }]
+tasks:       [{ id, title, description, milestoneId, assignee, estimateHours,
+                dependsOn: string[], covers: { requirementIds, checklistIds } }]
+risks:       [{ risk, likelihood: low|med|high, impact: low|med|high, mitigation }]
+decisions:   [{ question, decision, reason }]     answers openQuestions
+```
+- The **coverage table is not generated by the model**. `lib/plan/coverage.ts` builds it from `tasks[].covers`, so the table and the tasks can never disagree.
+- **Why Opus 5.5:** this is the step where quality matters. It has to sequence work, balance load across people and skills, and map about 55 checklist items to tasks. It is also the only expensive call, roughly $0.30–0.40 per run on the racetrack brief.
+
+### Step 3 — Check (code + `claude-haiku-5-5`, effort `medium`)
+**3a, deterministic (`lib/plan/validate.ts`)**, returns `Issue[]` with severity `error | warning`:
+- errors: unknown requirement/checklist/milestone/task ID; assignee not in the team; a mandatory actionable checklist item with no task; a milestone outside [start, deadline] or ending before it starts; a task's dependency cycle; duplicate IDs
+- warnings: a person's hours > 110% of capacity; a task depends on a task in a later milestone; an optional item uncovered; an empty milestone
+
+**3b, LLM review:** input is the checklist plus the tasks mapped to each item. Output `Review`:
+```
+verdicts: [{ checklistId, verdict: covered|partial|missing, note }]
+missingRisks: [string]
+```
+**Why Haiku:** each verdict is a narrow yes/no judgment on short text. If the eval shows weak judgments, switch it to Sonnet 5.5.
+
+### Step 4 — Repair (`claude-opus-5-5`, only if needed)
+Repair runs if 3a has errors or 3b marks a mandatory item `missing` or `partial`. It sends one call with the plan plus the issue list and gets back a full `Plan`. Then it re-runs **3a only** and does not loop. Anything still open goes to the UI as visible warnings and never blocks the result.
+
+### Retries and validation (in `structured.ts`)
+| Failure | Handling |
+|---|---|
+| 429 / 5xx / network | SDK built-in `maxRetries: 2`, with no custom loop |
+| `stop_reason: "refusal"` | Opus calls send server-side `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`). Haiku has no server-side fallback, so it returns a clear error. |
+| `stop_reason: "max_tokens"` | one retry with 2× max_tokens, then an error |
+| JSON fails zod (refinements the constrained schema can't express: dates, cross-field rules, quotes) | **one fix-retry**: append the zod error list and ask for corrected JSON, then a typed `PipelineError` |
+| semantic problems | steps 3–4 above, one repair pass at most |
+| time limit | each route sets `maxDuration`, and the SDK timeout is set just below it. Check the real Hobby limit in M0. |
+
+Errors reach the UI as `{ step, kind, message }`, and the user can retry the failed step without redoing the earlier ones.
+
+Rough cost per racetrack run: extract < $0.01, plan ~$0.35, review < $0.01, repair (when it runs) ~$0.40. Total **~$0.35–0.80**. Inputs are capped by size to bound spend.
+
+## 3. Milestones
+Every milestone follows the same steps: write tests first, implement, run `npm test && npm run lint && npm run build`, make one commit per finished step, deploy. The app is live from M0.
+
+### M0 — Scaffold and first deploy
+- **Goal:** an empty Next.js TS app on Vercel with a test runner and lint.
+- **Acceptance:** `npm test` runs a trivial vitest test, `lint` and `build` pass, and the Vercel URL shows a placeholder page. The ESLint import rule for `lib/llm` is in place. The function `maxDuration` on Hobby is confirmed and written in PLAN.md.
+- **Test:** run the three commands, then open the Vercel URL.
+
+### M1 — Password gate
+- **Goal:** strangers can't reach the page or the API.
+- **Acceptance:** without the cookie, `/` redirects to `/login` and `/api/pipeline/*` returns 401. A wrong password shows an error. The right one sets an HttpOnly signed cookie with an expiry. `APP_PASSWORD` and `SESSION_SECRET` live only in Vercel env vars.
+- **Test:** unit tests for sign/verify (tampered or expired cookie is rejected) and the login route. Then a manual check on the deployed URL in a private window.
+
+### M2 — Schemas, input form and racetrack fixture (no LLM)
+- **Goal:** every data shape is defined, and the form produces a valid `PlanRequest`.
+- **Acceptance:** `schemas.ts` holds PlanRequest, ExtractedBrief, Plan and Review. The form has the two text fields, a 1–4 person team editor, dates and notes, and shows inline zod errors. `evals/racetrack/input.json` (a sample team plus dates) is added, along with hand-written fixture outputs (`extracted.fixture.json`, `plan.fixture.json`) that parse.
+- **Test:** schema tests (valid and invalid cases: 5 members, deadline before start, duplicate names) and a component test for the form.
+
+### M3 — Deterministic core and plan view (still no LLM)
+- **Goal:** the whole output UI works on a fixture, and the app shows something useful once deployed.
+- **Acceptance:** `capacity`, `validate`, `coverage` and `markdown` are implemented. PlanView shows milestones, tasks grouped by person, tech stack, risks, decisions, the coverage table (mandatory items first, uncovered items highlighted) and the issue list. A "Load example" button renders the racetrack fixture, and "Export Markdown" downloads a `.md` file.
+- **Test:** unit tests with deliberately broken plans, one per validate rule; a Markdown snapshot test; a manual look at the deployed example.
+
+### M4 — LLM client and extract step
+- **Goal:** the first real LLM call, done robustly.
+- **Acceptance:** `callStructured` and `/api/pipeline/extract` work. IDs are assigned by code and quotes are verified. On racetrack, every checklist item has a quote found verbatim, the reviewer instructions are flagged `actionable: false`, the checklist count lands in the range in `expected.json`, and Socket.IO, Node.js, npm start/dev and env-var keys come out as constraints. The UI shows the extracted brief.
+- **Test:** unit tests with a mocked SDK for each row of the retry table (zod-fail then fix, refusal, max_tokens). The live eval runs with `RUN_LIVE_EVALS=1 npm test -- evals`, with your API key in `.env.local`.
+
+### M5 — Plan step
+- **Goal:** extract → plan end to end in the deployed app.
+- **Acceptance:** `/api/pipeline/plan` streams progress, and the result passes zod. On racetrack, `validate` gives 0 errors, every assignee is a team member, and no one is over capacity by more than 10%. The progress UI shows the current step, and a failed step can be retried on its own.
+- **Test:** mocked unit tests for the route; the live racetrack eval; one manual run on the deployed URL, noting time and cost.
+
+### M6 — Check and repair
+- **Goal:** a trustworthy coverage table.
+- **Acceptance:** the check and repair routes work as specified, with repair running only when needed and at most once. On racetrack, the final plan covers **every mandatory actionable checklist item**, and LLM verdicts are shown next to the coverage table. A seeded broken plan (for example, one with uncovered items) gets repaired.
+- **Test:** unit tests with mocks (repair triggered or skipped, max one pass); the live eval; a manual check of the coverage table.
+
+### M7 — Eval suite
+- **Goal:** a way to measure quality when prompts or models change.
+- **Acceptance:** `evals/scoring.ts` scores coverage %, quote validity, error count, capacity overrun, run time and cost per case. `npm run eval` prints a table. There are 3 or more cases: racetrack, a solo-developer case with no checklist, a too-short deadline (it should report the risk rather than over-assign), and a brief you supply. Results are written down in PLAN.md as the baseline.
+- **Test:** the eval suite itself; its scorers have unit tests.
+
+### M8 — Hardening and README
+- **Goal:** ready to share.
+- **Acceptance:** input size limits; clear error messages for each failure kind; the plan view and export also work for a partial result (step 3 failed); per-run usage shown in a small footer; a README with setup, env vars, deploy steps and how to run evals.
+- **Test:** a manual run through each error path (bad password, oversized input, simulated LLM failure via an env flag); the full test suite.
+
+## Verification (whole app)
+1. `npm test && npm run lint && npm run build` are green.
+2. `RUN_LIVE_EVALS=1 npm run eval`: racetrack has 100% mandatory coverage and 0 validate errors.
+3. On the deployed URL: log in, paste the racetrack brief and checklist, add a 3-person team, generate, check the coverage table, export Markdown.
