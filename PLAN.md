@@ -7,7 +7,7 @@ Decisions made with the user:
 - **Vercel Hobby.** Each pipeline step is its own API route, and the browser calls them in order. No single request does the whole pipeline.
 - **Hybrid check.** Code checks the hard rules and an LLM judges whether each task really covers its checklist item. Then there is at most one repair pass.
 - **Balanced models.** Haiku 5.5 runs extract and review. Opus 5.5 runs plan and repair.
-- **Approved dependencies:** `next`, `react`, `react-dom`, `@anthropic-ai/sdk`, `zod`, `vitest`, `@testing-library/react`, plus the TypeScript/lint tooling `typescript`, `@types/node`, `@types/react`, `@types/react-dom`, `eslint`, `eslint-config-next` (approved at M0), `jsdom` and `@testing-library/dom` (approved at M2, dev-only, for the form test). Anything else gets raised at the milestone that needs it.
+- **Approved dependencies:** `next`, `react`, `react-dom`, `@anthropic-ai/sdk`, `zod`, `vitest`, `@testing-library/react`, plus the TypeScript/lint tooling `typescript`, `@types/node`, `@types/react`, `@types/react-dom`, `eslint`, `eslint-config-next` (approved at M0), `jsdom` and `@testing-library/dom` (approved at M2, dev-only, for the form test), `@upstash/ratelimit` and `@upstash/redis` (approved at M8, for login rate limiting). Anything else gets raised at the milestone that needs it.
 
 What the racetrack example teaches us (`evals/racetrack/`):
 - The description is about 18 KB and the checklist about 7.5 KB, roughly 7K tokens together. One call can take the whole brief, so no chunking is needed.
@@ -184,11 +184,13 @@ Every milestone follows the same steps: write tests first, implement, run `npm t
   coverage = mandatory actionable items covered by tasks; review ok = of those, the share the review calls covered; overrun = worst person over their hours. Each step stays well under the 280 s budget.
 - **After the M7 code review:** the table also has h/item (planned hours per mandatory item; the full racetrack plan has about 1.6). racetrack-short now also needs at least 1 h per mandatory item and a real capacity risk (narrower pattern). The baseline run above squeezed 59 items into 36 hours, so it **would now FAIL**; that is expected until the M8 change below.
 
-### M8 — Hardening and README
+### [x] M8 — Hardening and README
 - **Goal:** ready to share.
 - **Carried over from M7:** when the work can't fit before the deadline, the plan should say so instead of squeezing estimates. Today validate makes any uncovered mandatory item an error, which triggers a repair that pushes the plan to cover everything. Decide how a plan can mark items "won't fit" (a risk or warning, not an error), then make `racetrack-short` pass.
 - **Acceptance:** login rate limiting (per-IP throttle; needs shared storage and a new dependency, so ask first); input size limits; clear error messages for each failure kind; the plan view and export also work for a partial result (step 3 failed); per-run usage shown in a small footer; a README with setup, env vars, deploy steps and how to run evals.
 - **Test:** a manual run through each error path (bad password, oversized input, simulated LLM failure via an env flag); the full test suite.
+- **Status:** code and tests done locally. Decisions with the user: login rate limiting uses Upstash Redis (10 attempts per 10 minutes per IP, fails open with a logged error if Redis is unreachable or not configured); a plan lists checklist items that won't fit in `deferred` with a reason (a warning, not an error, and never a repair reason) instead of squeezing estimates. Body size limits on every route (413). Error kinds now include `rate_limited`, `overloaded`, `auth` and `too_large`, each with advice in the UI. The plan and its export still show when check or repair fails. The export includes the review verdicts. `SIMULATE_LLM_FAILURE=step:kind` fails a step without an API call. README written. Still to do by hand: add Upstash Redis in Vercel; the manual error-path run on the deployed URL.
+- **Eval after M8** (`npm run eval -- racetrack racetrack-short`, 2026-12-17, about $0.70): racetrack PASS (60 items, 100% coverage, 0 deferred, 1.8 h/item, no repair, 139 s, $0.28). racetrack-short **FAIL**: it now defers 15 items and names the capacity risk, but still squeezes the rest (75% coverage at 0.7 h/item, review ok 73%, repaired, 199 s, $0.42). **Open:** give the plan step a realistic-hours yardstick (an extra estimate step) or a firmer "estimate as if there were no deadline, then defer" prompt, then rerun racetrack-short.
 
 ## Verification (whole app)
 1. `npm test && npm run lint && npm run build` are green.
