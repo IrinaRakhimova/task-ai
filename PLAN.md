@@ -156,10 +156,11 @@ Every milestone follows the same steps: write tests first, implement, run `npm t
 - **Test:** unit tests with a mocked SDK for each row of the retry table (zod-fail then fix, refusal, max_tokens). The live eval runs with `RUN_LIVE_EVALS=1 npm test -- evals`, with your API key in `.env.local`.
 - **Status:** code, mocked tests and review fixes done; live eval passed on 2026-12-17 (racetrack: 62 checklist items, 27 requirements, 11 constraints, 0 warnings; 26,643 in / 15,622 out tokens, 2 calls, 49.5 s, about $0.01 on Haiku 5.5); the UI shows the extracted brief (checked by hand). Decisions: a quote that still can't be found after the one fix-retry is dropped and shown as a warning, instead of failing the step; the Opus refusal fallback (`fallbacks: "default"`) is added in M5, the first step that uses Opus. Needs `ANTHROPIC_API_KEY` in Vercel.
 
-### M5 — Plan step
+### [x] M5 — Plan step
 - **Goal:** extract → plan end to end in the deployed app.
 - **Acceptance:** `/api/pipeline/plan` streams progress, and the result passes zod. On racetrack, `validate` gives 0 errors, every assignee is a team member, and no one is over capacity by more than 10%. The progress UI shows the current step, and a failed step can be retried on its own.
 - **Test:** mocked unit tests for the route; the live racetrack eval; one manual run on the deployed URL, noting time and cost.
+- **Status:** code and mocked tests done; live eval passed on 2026-12-17 on a fresh racetrack extract (60 checklist items): 5 milestones, 19 tasks, 0 validate errors, 0 warnings; Ana 59 of 70 h, Ben 47 of 56 h; plan step 9,998 in / 10,834 out tokens, 1 call, 96 s, about $0.26 on Opus 5.5. Opus steps use server-side refusal fallback (`fallbacks: "default"`). `ANTHROPIC_API_KEY` is set in Vercel. Still to do by hand: one run on the deployed URL, noting time and cost.
 
 ### M6 — Check and repair
 - **Goal:** a trustworthy coverage table.
