@@ -23,13 +23,14 @@ app/
   page.tsx                    form → progress → plan view (client)
   login/page.tsx              password prompt
   api/login/route.ts          checks APP_PASSWORD, sets signed cookie
+  api/logout/route.ts         clears the cookie
   api/pipeline/extract/route.ts
   api/pipeline/plan/route.ts
   api/pipeline/check/route.ts     deterministic validate + LLM review
   api/pipeline/repair/route.ts    one repair pass, then re-validate
   components/                 BriefForm, TeamEditor, PipelineProgress,
                               PlanView, CoverageTable, ExportButton
-middleware.ts                 gate: everything but /login and /api/login
+proxy.ts                      gate (Next.js 16 name for middleware): everything but /login, /api/login and /api/logout
 lib/
   auth.ts                     HMAC cookie sign/verify (Web Crypto, no deps)
   plan/                       pure, no LLM, safe for client import
@@ -134,7 +135,7 @@ Every milestone follows the same steps: write tests first, implement, run `npm t
 
 ### M1 — Password gate
 - **Goal:** strangers can't reach the page or the API.
-- **Acceptance:** without the cookie, `/` redirects to `/login` and `/api/pipeline/*` returns 401. A wrong password shows an error. The right one sets an HttpOnly signed cookie with an expiry. `APP_PASSWORD` and `SESSION_SECRET` live only in Vercel env vars.
+- **Acceptance:** without the cookie, `/` redirects to `/login` and `/api/pipeline/*` returns 401. A wrong password shows an error. The right one sets an HttpOnly signed cookie with an expiry. `APP_PASSWORD` and `SESSION_SECRET` live only in Vercel env vars. `SESSION_SECRET` must be at least 32 characters (shorter fails closed). `POST /api/logout` clears the cookie. The signature covers the password, so changing `APP_PASSWORD` logs everyone out. **Known limit:** no rate limiting on `/api/login`, so use a long random `APP_PASSWORD` (20+ characters); real throttling needs shared state (e.g. Vercel KV) and a new dependency, so it is deferred to M8.
 - **Test:** unit tests for sign/verify (tampered or expired cookie is rejected) and the login route. Then a manual check on the deployed URL in a private window.
 
 ### M2 — Schemas, input form and racetrack fixture (no LLM)
@@ -169,7 +170,7 @@ Every milestone follows the same steps: write tests first, implement, run `npm t
 
 ### M8 — Hardening and README
 - **Goal:** ready to share.
-- **Acceptance:** input size limits; clear error messages for each failure kind; the plan view and export also work for a partial result (step 3 failed); per-run usage shown in a small footer; a README with setup, env vars, deploy steps and how to run evals.
+- **Acceptance:** login rate limiting (per-IP throttle; needs shared storage and a new dependency, so ask first); input size limits; clear error messages for each failure kind; the plan view and export also work for a partial result (step 3 failed); per-run usage shown in a small footer; a README with setup, env vars, deploy steps and how to run evals.
 - **Test:** a manual run through each error path (bad password, oversized input, simulated LLM failure via an env flag); the full test suite.
 
 ## Verification (whole app)
