@@ -139,7 +139,7 @@ Every milestone follows the same steps: write tests first, implement, run `npm t
 - **Test:** unit tests for sign/verify (tampered or expired cookie is rejected) and the login route. Then a manual check on the deployed URL in a private window.
 - **Status:** code done and checked locally against a running server. Still to do by hand: set `APP_PASSWORD` and `SESSION_SECRET` (32+ chars) in Vercel, then check the deployed URL in a private window.
 
-### M2 — Schemas, input form and racetrack fixture (no LLM)
+### [x] M2 — Schemas, input form and racetrack fixture (no LLM)
 - **Goal:** every data shape is defined, and the form produces a valid `PlanRequest`.
 - **Acceptance:** `schemas.ts` holds PlanRequest, ExtractedBrief, Plan and Review. The form has the two text fields, a 1–4 person team editor, dates and notes, and shows inline zod errors. `evals/racetrack/input.json` (a sample team plus dates) is added, along with hand-written fixture outputs (`extracted.fixture.json`, `plan.fixture.json`) that parse.
 - **Test:** schema tests (valid and invalid cases: 5 members, deadline before start, duplicate names) and a component test for the form.
