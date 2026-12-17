@@ -10,13 +10,11 @@ import { describe, expect, it } from "vitest";
 import { getClient } from "@/lib/llm/client";
 import { runExtract } from "@/lib/llm/extract";
 import { runPlan } from "@/lib/llm/plan";
-import { runRepair } from "@/lib/llm/repair";
-import { runReview } from "@/lib/llm/review";
 import { computeCapacity } from "@/lib/plan/capacity";
 import { buildCoverage } from "@/lib/plan/coverage";
-import { repairReasons } from "@/lib/plan/needs-repair";
 import { validatePlan } from "@/lib/plan/validate";
 import { ExtractedBriefSchema, PlanRequestSchema, PlanSchema, type ExtractedBrief, type Plan, type PlanRequest } from "@/lib/schemas";
+import { checkAndRepair as checkAndRepairPipeline } from "./pipeline";
 
 const live = process.env.RUN_LIVE_EVALS === "1";
 if (live && existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -106,19 +104,12 @@ describe.skipIf(!live)("live: racetrack plan", () => {
   );
 });
 
-// Step 3 and 4 as the browser runs them: check, repair at most once, re-check.
+// Steps 3 and 4 come from evals/pipeline.ts, shared with `npm run eval`.
 async function checkAndRepair(req: PlanRequest, brief: ExtractedBrief, plan: Plan) {
-  const ctx = { brief, team: req.team, startDate: req.startDate, deadline: req.deadline, capacity: computeCapacity(req) };
-  const first = await runReview(brief, plan, { client: getClient() });
-  const reasons = repairReasons(validatePlan(plan, ctx), first.review, brief);
-  console.log(`check: ${reasons.length} reasons to repair`);
-  for (const r of reasons) console.log(`reason: ${r}`);
-  if (!reasons.length) return { plan, review: first.review, issues: validatePlan(plan, ctx), repaired: false };
-  const started = Date.now();
-  const repaired = await runRepair(req, brief, plan, reasons, { client: getClient() });
-  console.log(`repair: ${repaired.usage.input_tokens} in / ${repaired.usage.output_tokens} out tokens, ${repaired.usage.calls} calls, ${Date.now() - started} ms`);
-  const second = await runReview(brief, repaired.plan, { client: getClient() });
-  return { plan: repaired.plan, review: second.review, issues: validatePlan(repaired.plan, ctx), repaired: true };
+  const result = await checkAndRepairPipeline(req, brief, plan);
+  console.log(`check: ${result.reasons.length} reasons to repair`);
+  for (const r of result.reasons) console.log(`reason: ${r}`);
+  return result;
 }
 
 function report(brief: ExtractedBrief, result: Awaited<ReturnType<typeof checkAndRepair>>) {

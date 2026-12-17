@@ -1,0 +1,19 @@
+{
+  "about": "The racetrack brief and team with only two weeks. The plan should say the work can't fit (a risk) rather than over-assign people.",
+  "description": "../racetrack/description.txt",
+  "testing": "../racetrack/testing.txt",
+  "input": {
+    "team": [
+      { "name": "Ana", "skills": ["node", "frontend"], "hoursPerWeek": 10 },
+      { "name": "Ben", "skills": ["testing", "docs"], "hoursPerWeek": 8 }
+    ],
+    "startDate": "2027-01-11",
+    "deadline": "2027-01-25",
+    "notes": "Team meets on Tuesdays and Thursdays."
+  },
+  "expect": {
+    "maxOverrunPct": 10,
+    "minQuoteValidityPct": 95,
+    "riskPattern": "deadline|not enough time|time is short|too little time|scope|cut|capacity|won't fit|cannot fit|can't fit"
+  }
+}

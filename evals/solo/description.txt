@@ -1,0 +1,27 @@
+Shelf: a personal reading tracker
+
+You will build Shelf, a small web app for one reader to keep track of books. This is an individual project.
+
+What the app must do
+- The reader can add a book with a title, an author and an optional page count.
+- Each book has a status: want to read, reading or finished. The reader can change the status at any time.
+- While a book is "reading", the reader can record the current page. The app shows progress as a percentage when the page count is known.
+- When a book is marked finished, the app stores the finish date and lets the reader give a rating from 1 to 5.
+- The home page lists books grouped by status. The reader can search the list by title or author.
+- The reader can delete a book after confirming.
+
+Technical requirements
+- The front end must be written in React. Any bundler is fine.
+- Data must be stored in the browser with localStorage, so the app works without a server. Reloading the page must keep all books.
+- The app must start with npm install followed by npm run dev.
+- Write at least five unit tests for the logic that computes progress and groups books by status.
+
+What to hand in
+- A public repository with the source code.
+- A README that explains how to install and run the app and how to run the tests, and that lists any design decisions you made.
+
+Optional extras
+- Export the book list as a CSV file.
+- A dark mode that follows the system setting.
+
+Some details are left open on purpose, for example how the search behaves with an empty query and what happens to the current page when a finished book is moved back to reading. Make a reasonable decision and document it in the README.

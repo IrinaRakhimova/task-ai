@@ -1,0 +1,6 @@
+{
+  "description": "description.txt",
+  "testing": "testing.txt",
+  "input": "input.json",
+  "expect": { "minMandatoryCoveragePct": 100, "maxErrors": 0, "maxOverrunPct": 10, "minQuoteValidityPct": 95 }
+}

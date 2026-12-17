@@ -1,0 +1,10 @@
+{
+  "about": "One developer, a small brief and no testing checklist.",
+  "description": "description.txt",
+  "input": {
+    "team": [{ "name": "Sam", "skills": ["javascript", "react"], "hoursPerWeek": 6 }],
+    "startDate": "2027-02-01",
+    "deadline": "2027-03-15"
+  },
+  "expect": { "emptyChecklist": true, "maxErrors": 0, "maxOverrunPct": 10, "minQuoteValidityPct": 95 }
+}

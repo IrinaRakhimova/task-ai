@@ -7,3 +7,6 @@ build
 .vercel
 *.tsbuildinfo
 next-env.d.ts
+
+# eval results (scores are copied into PLAN.md as the baseline)
+evals/results/
